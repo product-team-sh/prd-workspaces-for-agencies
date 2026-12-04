@@ -5369,7 +5369,7 @@ const wssHdr=c=>'<span class="wss-upd">'+(WSS_UPD?"Updated "+WSS_UPD+" min ago":
    Each cell is faces plus one line that names what needs doing, with the fix. */
 function wsPeopleOf(c){
  const client=ppClients().filter(u=>u.c.id===c.id).map(u=>({key:u.key,name:u.email,label:u.name,ini:u.initials,role:u.role,seen:u.seen,
-   invited:!!u.invited,expired:!!u.invited&&invExpired(u.invited),disabled:false,side:"Client"})).sort((a,b)=>(b.role==="Client Admin")-(a.role==="Client Admin")); /* vB P2 fix-s07 */
+   invited:!!u.invited,expired:!!u.invited&&invExpired(u.invited),disabled:false,side:"Client"}));   /* vB P2 hero-ve: Phase 1 order (fix-s07 Client-Admin-first sort removed; the Workspaces table stays vE) */
  /* vE E029: who reaches this workspace from the agency: the Account Admins and Account Members assigned
     to it, then every Account Owner (they reach every workspace). Members lead, then Admins, so the
     names differ from row to row. */
@@ -13200,7 +13200,7 @@ function dashHero(mine,tch,cW){
  const share=x=>x.c.sent?x.r.sent/x.c.sent:0, by=k=>R.reduce((t,x)=>t+Math.round((chanOf(x.c)[k]||0)*share(x)),0);
  const chan=[[R.reduce((t,x)=>t+x.r.sent,0),"emails"],[by("li"),"LinkedIn steps"],[by("call"),"calls"],[by("wa"),"WhatsApp"]].filter(x=>x[0]>0).sort((a,b)=>b[0]-a[0]).slice(0,3).map(x=>'<span style="white-space:nowrap">'+f(x[0])+" "+x[1]+'</span>');
  const lbl="last 7 days"/* vB P2 ws-table-ve: Phase 1's casing */, tip=prev==null?"":f(prev)+" in the "+n+" days before";
- const b7=bars.slice(-n), m7=Math.max(1,...b7), spark='<span class="hero-spark" aria-label="Prospects contacted a day, the last '+n+' days">'+b7.map(v=>'<i style="height:'+Math.max(8,Math.round(v/m7*100))+'%;background:var(--blue-11)"></i>').join("")+'</span>';   /* vB P2 fix-s01 : dash-results 3 */
+ const spark='<span class="hero-spark" aria-label="Prospects contacted a day, the '+bars.length+' days to yesterday; the period is in full blue">'+bars.map((v,i)=>'<i style="height:'+Math.max(8,Math.round(v/mx*100))+'%'+(i>=bars.length-n?';background:var(--blue-11)':'')+'"></i>').join("")+'</span>';   /* vB P2 hero-ve: Phase 1's 14-day two-tone chart restored */   /* vB P2 fix-s01 : dash-results 3 */
  return '<div class="hero-card hero-card--still dn-hero"><span class="hero-h"><span class="hero-t"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m22 2-7 20-4-9-9-4z"/><path d="M22 2 11 13"/></svg>Prospects contacted, '+lbl+'</span></span>'
   +'<span class="hero-vrow"><span class="hero-v'+(tip?' u-tip uw-f" title="" tabindex="0" data-uwup data-uwtip="'+dashEa(tip)+'" aria-describedby="heroCmp':'')+'">'+f(now)+'</span>'+spark+'</span>'+(tip?'<span id="heroCmp" hidden>'+dashEa(tip)+'</span>':'')
   +'<span class="hero-f"><span class="hero-f-wrap">Via '+(listAnd(chan)||"nothing yet")+'</span></span></div>'}
@@ -25173,7 +25173,9 @@ input[type=checkbox].e150-mixed{background:#1d4ed8 url("data:image/svg+xml;utf8,
 .cnx-due{font-size:14px;line-height:20px;font-weight:400;color:#6B7280}
 .bsx-pack.cnx-plan.is-sel{border-width:2px;padding:7px 15px;box-shadow:none;color:#1F2937;font-weight:500}   /* one cue: the 2px border */
 .cnxp-lkt{display:inline-flex;align-items:center;gap:10px}.cnxp-lkt svg{width:20px;height:20px;flex:none;color:#1D4ED8}
-.sqsw{box-sizing:content-box;border:4px solid transparent;background-clip:padding-box;margin:-4px}   /* a 36x24 target around the same 28x16 switch */
+.sqsw{box-sizing:content-box;border:4px solid transparent;background-clip:padding-box;margin:-4px}
+.sqsw.on,.sqsw[disabled]{background-clip:padding-box}
+.sqsw{border-radius:12px}   /* vB P2 sqsw-pill: 12px outer = 8px on the visible 28x16 pill, as production */   /* vB P2 sqsw-pill: the .on background shorthand reset the clip, so the blue filled the 4px target border (36x24 block); production is a 28x16 pill */   /* a 36x24 target around the same 28x16 switch */
 .sq-acts .linkbtn{position:relative}.sq-acts .linkbtn::before{content:"";position:absolute;inset:-4px -4px}
 .cnxp-bar+.ubf{margin-top:-16px}   /* the client page: 20px under the banner, as the record */
 .bsx-pack.cnx-plan.is-sel .tnum.cnx-plan-pr{color:#6B7280}
@@ -27193,7 +27195,7 @@ body:has(#pop:not([hidden])) .hdr-place{visibility:hidden}
 .rlt-sheet .ulr-t.ulr-tp.rlt-t2 td.ulr-pc{padding-left:12px}
 /* vB P2 fix-s07 css begin */
 /* own 1, 2: the hero row and the table row share one grid (two cards over the table, the third over the Work queue) and one 16px gutter */
-.hero:has(+.dwrap-wq){grid-template-columns:minmax(0,1fr) minmax(0,1fr) 288px}
+.hero:has(+.dwrap-wq){grid-template-columns:repeat(3,minmax(0,1fr))}   /* vB P2 hero-ve: Phase 1's three equal cards; outer edges stay flush with the table and the Work queue */
 .dwrap-hero--full.dwrap-wq{gap:16px}
 /* record 7: role text reads the same on Access and on the Members tab */
 .rc-prole{font-size:14px;color:#1F2937}
@@ -27250,7 +27252,7 @@ table.sqt td .sq-acts{display:inline-flex;margin:4px 0 0 12px;vertical-align:mid
 
 /* vB P2 fix2-s01 */
 /* dash-results 1, 2: hero cards use the table card's 24px inner padding; one 20px gutter in the hero row and the table row */
-.hero-card{padding:16px 24px}
+.hero-card{padding:16px 20px}   /* vB P2 hero-ve: Phase 1 padding */
 .dwrap-hero--full.dwrap-wq{gap:20px}
 /* dash-results 4: one focus ring, the 2px blue the row buttons already draw (zero specificity: an element's own ring still wins) */
 :where(button,a[href],[tabindex],.nav-item):focus-visible{outline:2px solid #1D4ED8;outline-offset:2px}
