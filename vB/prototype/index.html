@@ -14355,7 +14355,7 @@ const actReaches=(e,id)=>{const r=actReach(e); return !!r&&(r==="all"?!!id&&id!=
 const actWsAll=()=>{const L=[byId.own].filter(Boolean).concat(CLIENTS).filter(c=>actMine(c.id));   /* vB P2 r3-activity */
   return typeof wsPickOrder==="function"?wsPickOrder(L):L};
 const actMine=id=>{const w=ME().ws; return !id||!w||w.indexOf(id)>-1};   /* vB P2 r3-activity */
-function actScope(surf){const S=ACTV[surf], L=actAll().filter(e=>actMine(e.ws)&&(canI("billing")||actType(e)!=="billing")/* act-admin 1: Billing is not on an Account Admin's rail */);/* vB P2 fix-s17 */   /* vB P2 r3-activity */ return surf==="pn"?L.filter(e=>e.by===S.who||actAbout(e,S)/* vB P2 r7-activity */):(surf==="rec"?L.filter(e=>e.ws===S.id||actReaches(e,S.id)):L).filter(e=>e.k!=="signin")}   /* vB P2 review2-activity-users */
+function actScope(surf){const S=ACTV[surf], L=actAll().filter(e=>actMine(e.ws)&&(canI("billing")||actType(e)!=="billing")/* act-admin 1: Billing is not on an Account Admin's rail */);/* vB P2 fix-s17 */   /* vB P2 r3-activity */ return surf==="pn"?L.filter(e=>e.by===S.who||actAbout(e,S)/* vB P2 r7-activity */):(surf==="rec"?L.filter(e=>e.ws===S.id||actReaches(e,S.id)):L).filter(e=>e.k!=="signin"||(surf==="page"&&!!(S.by&&S.by.length)))/* vB P2 fix6-pn */}   /* vB P2 review2-activity-users */
 function actRows(surf,skipTy){const S=ACTV[surf]; let L=actScope(surf);/* vB P2 fix-s17 */
  if(S.ws) L=L.filter(e=>S.ws.indexOf(e.ws||"acct")>-1||S.ws.some(id=>actReaches(e,id)));   /* vB P2 r5-api-activity */
  if(S.date){const R=actRange(S.date); L=L.filter(e=>e.t>=R[0]&&e.t<R[1])}
@@ -14447,11 +14447,15 @@ function actPage(){setTimeout(actFill,0); setTimeout(actPgWire,0);   /* vB P2 ac
 function actRecTab(c){const S=ACTV.rec; if(S.id!==c.id){Object.assign(S,{id:c.id,by:null,ty:null,n:20,pg:1,date:null,q:""}/* vB P2 r7-activity */); if(ACTV.open&&ACTV.open.surf==="rec") ACTV.open=null} setTimeout(actFill,0); setTimeout(()=>actPgWire("rec"),0);   /* vB P2 r7-activity */
  return `<div class="act-recw"><div class="act-tb">${actSearch("rec")}${actDD("rec","by")}${actDD("rec","ty")}${actDate("rec")}${actExport("rec")}</div><section class="act-card">${actLogHTML("rec")}</section>${actPager("rec")}</div>`/* vB P2 fix3-L6 : E117 */}
 /* a user's panel on Users: what they did and when they signed in. Sign-ins live here now, not in a Users column */
-function actPnHTML(p){if(typeof acUsersOn==="function"&&!acUsersOn()&&view.name!=="activity") return "";/* vB P2 fix-s17 */ const S=ACTV.pn, who=p.kind==="client"?p.email:p.name; if(S.who!==who) Object.assign(S,{who,n:20}); S.alt=p.name/* vB P2 r7-activity */; setTimeout(actFill,0);
- return `<div class="pn-sec">Activity</div><div class="act-pn">${actLogHTML("pn")}</div>`}
+function actPnHTML(p){if(typeof acUsersOn==="function"&&!acUsersOn()&&view.name!=="activity") return "";/* vB P2 fix-s17 */ const S=ACTV.pn, who=p.kind==="client"?p.email:p.name; if(S.who!==who) Object.assign(S,{who,n:5});/* vB P2 fix6-pn : latest 5 */ S.alt=p.name/* vB P2 r7-activity */; setTimeout(actFill,0);
+ return `<div class="pn-sec">Activity</div><div class="act-pn">${actLogHTML("pn")}${actRows("pn").length>5?`<button type="button" class="linkbtn pn-actall" data-pnactall>View all activity</button>`:""}</div>`}/* vB P2 fix6-pn */
 /* more entries as the reader nears the end of the list, as production's ActivityLog (100px from the bottom) */
-function actMore(surf){const S=ACTV[surf], box=document.querySelector(`[data-actlog="${surf}"]`); if(!box||actRows(surf).length<=S.n) return false; S.n+=20; box.outerHTML=actLogHTML(surf); return true}
+function actMore(surf){if(surf==="pn") return false;/* vB P2 fix6-pn : no endless list in the panel */ const S=ACTV[surf], box=document.querySelector(`[data-actlog="${surf}"]`); if(!box||actRows(surf).length<=S.n) return false; S.n+=20; box.outerHTML=actLogHTML(surf); return true}
 const actNear=sc=>!!sc&&sc.scrollHeight-sc.scrollTop-sc.clientHeight<=100;
+document.addEventListener("click",e=>{const t=e.target&&e.target.closest&&e.target.closest("[data-pnactall]"); if(!t) return; e.preventDefault();   /* vB P2 fix6-pn */
+ const who=ACTV.pn.who; pnClose(); if(PN) return;
+ inMod=null; openSeq=null; openProspect=null; openReply=null; ORIGIN=null; ctx="agency"; asClient=false; view={name:"activity"};
+ Object.assign(ACTV.page,{ws:null,by:[who],ty:null,date:null,n:20,pg:1,q:""}); ACTV.open=null; ACTV.dateOpen=false; render(); if(typeof top==="function") top()});
 function actFill(){const pg=el("page"), pn=document.querySelector("#pnLayer .pn-bd");
  [/* vB P2 r7-activity: the page and the record tab have a pager; only the user panel still scrolls for more */].forEach(s=>{let g=0; while(g++<30&&pg&&pg.querySelector(`[data-actlog="${s}"]`)&&actNear(pg)&&actMore(s)){}});
  {let g=0; while(g++<30&&pn&&pn.querySelector('[data-actlog="pn"]')&&actNear(pn)&&actMore("pn")){}}}
@@ -24995,6 +24999,13 @@ body.pn-on:has(.pn-ft) #toastLayer{bottom:100px}
 .pn-rrow{min-height:36px}
 .pn-pan .pn-bd>.pn-sec,.pn-pan .pn-bd>.pn-sec--role{margin-top:24px}   /* ho-panel 3: one gap before every section label */
 .pn-pan .pn-bd>.pn-note.ho-pn{margin-bottom:24px}
+/* vB P2 fix6-pn : a full-width rule between the panel's sections, 24px of air each side of it (the role row and the Add row carry 8px and 16px of their own) */
+.pn-pan .pn-bd>.pn-sec~.pn-sec{margin:24px -24px 4px;padding:24px 24px 0;border-top:1px solid #E5E7EB}
+.pn-pan .pn-bd>.pn-rrow+.pn-sec{margin-top:16px}
+.pn-pan .pn-bd>.pn-rrow:has(.pn-role)+.pn-sec{margin-top:24px}
+.pn-pan .pn-bd>.pn-add+.pn-sec{margin-top:8px}
+.pn-actall{display:inline-flex;margin:16px 0 0;font-size:14px;line-height:20px}
+@media (max-width:640px){.pn-pan .pn-bd>.pn-sec~.pn-sec{margin-left:-16px;margin-right:-16px;padding-left:16px;padding-right:16px}}
 .pn-tr{margin-right:0}   /* ho-panel 1: Close ends on the panel edge 1416 */
 .pn-x:focus:not(:focus-visible){outline:none;box-shadow:none}   /* a ring on keyboard focus only */
 .ut-m #utRole{width:220px}   /* ho-role 2: the panel's select size */
@@ -27282,6 +27293,10 @@ body:has(#pop:not([hidden])) .hdr-place{visibility:hidden}
 .rc-alist.has-cue{min-height:calc(var(--rcn,3)*54px + 12px)}
 .rc-alist.has-cue .rc-ascroll{bottom:12px}
 .rc-morecue{height:24px;padding:4px 0 0}
+/* vB P2 fix7-rec : the two halves of Overview end on one line. The shorter half grows: Limits keeps its rows at the top,
+   or the left half's last card (Members) takes the rest and its list shows more rows */
+.rc-cards.rc-cards.rc-cards{align-items:stretch!important}
+.rc-stack>.panel.panel:last-child{flex:1 1 auto!important}
 .rc-prole.is-off,.rc-prow.is-off .rc-pname,.rc-prow.is-off .cs{color:#6B7280}
 .rc-card .apu-l,.rc-card .apu-u{font-size:14px;line-height:20px}
 .rc-card .apu-u span{font-size:12px;font-weight:500}
