@@ -666,6 +666,7 @@ table.organism tr.att>td{background:transparent}
 .c-info{background:var(--st-accent-bg);border-color:var(--st-accent-bd)}
 .c-vio{background:var(--st-delight-bg);border-color:var(--st-delight-bd)}
 .c-mute{background:var(--st-neutral-bg);border-color:var(--st-neutral-bd)}
+.avatar,.pp-av{direction:ltr;unicode-bidi:isolate;white-space:nowrap}/* vB P2 fix8-avatar : initials never flip with a right-to-left name, one line */
 .avatar{display:flex;align-items:center;justify-content:center;font-weight:500;border-radius:50%;flex:none;font-size:13px;width:32px;height:32px;box-sizing:border-box;background:var(--st-accent-bg);border:1px solid var(--avatar-ring);color:var(--blue-11)}
 .avatar.av-p{background:#F3F4F6;border:0;color:#374151;font-weight:600}   /* E062: one skin for people, same as .pp-av */
 .avatar.av-tint{background:color-mix(in srgb,var(--c,#1d4ed8) 12%,#fff);border-color:color-mix(in srgb,var(--c,#1d4ed8) 28%,#fff);color:var(--c,#1d4ed8)}
@@ -1807,6 +1808,9 @@ table.cmp td:not(:first-child),table.cmp th:not(:first-child){width:88px}
 .rp-stats{display:flex;gap:16px;padding:0 24px;margin-bottom:16px}
 /* vB P2 fix-shared */.rp-sc{flex:2 1 auto;min-width:0;display:flex;align-items:center;justify-content:space-between;padding:16px 32px;border:1px solid #E5E7EB;border-radius:4px;background:#fff}
 .rp-sc.rp-sc--3{flex-grow:3}
+/* vB P2 fix8-overflow : G4-03, the two cards stay side by side as production lays them out; only when their numbers cannot fit (rpFit measures) do they take a row each */
+.rp-stats.rp-wrap{flex-wrap:wrap}
+.rp-stats.rp-wrap>.rp-sc{flex:1 1 100%}
 .rp-sc>.rp-it{flex:0 1 auto;min-width:auto}
 .rp-iv{display:flex;align-items:flex-end}
 .rp-iv>*{flex:0 0 auto;white-space:nowrap}
@@ -3523,15 +3527,18 @@ const srchI=`<svg viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><pa
 /* initials come off word boundaries. "Northwind Logistics" is NL, not NO: an
    avatar that reads as a truncation rather than a monogram is the first thing
    that tells a viewer they are looking at a mock.                          */
-const initials=n=>{const w=n.replace(/[^A-Za-z0-9 ]/g," ").split(/\s+/).filter(Boolean);
- return((w[0]||"")[0]+((w[1]||"")[0]||(w[0]||"")[1]||"")).toUpperCase()};
+const initials=n=>{/* vB P2 fix8-avatar : the one initials helper, any script. Latin: as before. Other scripts: first character of the first two words (one character when a single word), ZWNJ between so Arabic letters do not join. No letter or digit at all (emoji, punctuation): a neutral dot that fits the circle. */
+ const w=String(n==null?"":n).split(/[^\p{L}\p{N}]+/u).filter(Boolean), ch=x=>Array.from(x)[0]||"";
+ if(!w.length) return "\u2022";
+ if(/^[A-Za-z0-9]/.test(w[0])) return((w[0][0])+((w[1]||"")[0]||(w[0]||"")[1]||"")).toUpperCase();
+ return (ch(w[0])+(w[1]?"\u200c"+ch(w[1]):"")).toUpperCase()};
 /* change 358: a workspace with a logo (c.logo, found from its website) shows the logo in every avatar;
    without one, today's initials on its colour. wsAvPaint repaints a fixed node (the sidebar ones). */
 const wsLogo=c=>(c&&c.logo)||"";
 const wsLogoImg=c=>`<img class="av-logo-i" src="${wsLogo(c)}" alt="" draggable="false">`;
 const wsAvCls=c=>wsLogo(c)?" av-logo":"";
 const wsDup=c=>!!c&&CLIENTS.filter(x=>x.name===c.name).length>1;   /* vB P2 fix-s07: samename */
-const wsAvIn=(c,ini)=>wsLogo(c)?wsLogoImg(c):(ini!=null?ini:wsDup(c)?String(c.name).replace(/[^A-Za-z]/g,"").slice(0,2).toUpperCase():initials(c.name));
+const wsAvIn=(c,ini)=>wsLogo(c)?wsLogoImg(c):(ini!=null?ini:wsDup(c)&&/[A-Za-z].*[A-Za-z]/.test(String(c.name).replace(/[^A-Za-z]/g,""))?String(c.name).replace(/[^A-Za-z]/g,"").slice(0,2).toUpperCase():initials(c.name)/* vB P2 fix8-avatar : non-Latin duplicates use the shared helper */);
 function wsAvPaint(n,c,ini,col){if(!n)return; const on=!!wsLogo(c); n.classList.toggle("av-logo",on); n.innerHTML=on?wsLogoImg(c):ini; n.style.setProperty("--c",col)}
 /* the lookup: the domain off a typed website, then Google's public favicon service (prototype only; see
    the change 358 note for production). A failed load or Google's 16px default globe is "no logo". */
@@ -4328,7 +4335,7 @@ function renderShell(){
  else if(asClient&&inC){
    /* no client user yet: the header says it is a preview rather than showing a
       dash for a person who does not exist (24 Sep 2026). */
-   if(noClientUserYet(c)){el("meAv").textContent=(c.initials||c.name.split(/\s+/).map(w=>w[0]).join("").slice(0,2)).toUpperCase(); el("meNm").textContent="Preview, no client user yet";}
+   if(noClientUserYet(c)){el("meAv").textContent=(c.initials||initials(c.name))/* vB P2 fix8-avatar : shared helper */; el("meNm").textContent="Preview, no client user yet";}
    else {const uu=actingClientUser(c), u=uu[0]; el("meAv").textContent=uu[2]?initials(uu[2]):u.slice(0,2).toUpperCase()/* vB P2 fix-shared */; el("meNm").textContent=u;}}
  else {el("meAv").textContent=ME().initials; el("meNm").textContent=ME().name;}
  /* item 1, 28 Sep: a workspace-user session or solo has nobody to switch to,
@@ -4601,7 +4608,7 @@ function pfToast(t){clearTimeout(receiptTimer); RECEIPT={scope:"pf",text:t,short
 /* one person, every workspace: a client user's name and sign-in change on each workspace that lists them */
 function pfSetName(first,last){const nm=(String(first).trim()+" "+String(last).trim()).trim(), u=pfCli();
  if(u){const e=u[0].toLowerCase(); CLIENTS.forEach(c=>(c.users||[]).forEach(x=>{if(x[0].toLowerCase()===e) x[2]=nm||undefined})); return}
- if(nm){const p=ME(); p.name=nm; p.initials=(nm.split(/\s+/).map(w=>w[0]).join("").slice(0,2)||p.initials).toUpperCase()}}
+ if(nm){const p=ME(); p.name=nm; p.initials=initials(nm)/* vB P2 fix8-avatar : shared helper */}}
 function pfSetEmail(nu){const u=pfCli(), P=pfMe();
  if(u){const e=u[0].toLowerCase(); CLIENTS.forEach(c=>(c.users||[]).forEach(x=>{if(x[0].toLowerCase()===e) x[0]=nu}));
   if(ACTING_EMAIL&&ACTING_EMAIL.toLowerCase()===e) ACTING_EMAIL=nu; PF_STORE["w:"+nu.toLowerCase()]=PF_STORE[P.key]; return}
@@ -4650,7 +4657,7 @@ function pfModalHTML(){const M=modal, P=pfMe(), cur=pfEsc(P.email);
     erases, and keeps production's alert and current-password step. */
  else if(M.step==="del"){lab="Delete Account"; const W=pfAllWs();
   body=T(`<div class="pfm-dt"><span class="pfm-di">${PF_I.trash}</span><h1>Delete Account</h1></div>`)
-   +D(`Delete account <b>${cur}</b>? This deletes all ${W.length} workspaces and their data:`,"pb-3")
+   +D(`Delete account <b>${cur}</b>? This deletes ${W.length===1?"your workspace and its":"all "+f(W.length)+" workspaces and their"} data:`,"pb-3")
    +`<div class="pfm-ws"><ul class="pfm-wsl" aria-label="Workspaces deleted">${W.map(c=>`<li>${av(c,24)}<span class="pfm-wsn">${pfEsc(c.name)}</span>${c.disabled?'<span class="pfm-tag">Disabled</span>':""}</li>`).join("")}</ul></div>`
    +`<div class="pfm-al"><div class="pfm-alb"><span class="pfm-ali">${PF_I.info}</span><p>${e105Multi()?"This action cannot be undone. You leave "+AGENCY.name+" and lose access to its workspaces. Your access to your other accounts stays.":"This action cannot be undone. All your Saleshandy data will be permanently erased."}</p></div></div>`   /* vE E159d: PRD 3.11 */
    +A(pw("pfmDel","Current Password"))+DV+F(cancel+`<button type="button" class="shd-button shd-button--danger" data-pfmdel ${M.v?"":"disabled"}>Delete Account</button>`)}
@@ -5776,7 +5783,12 @@ function rOverview(c){
 /* ═══ Activity, 2 Oct 2026 (S2): fed only by events the workspaces feature
    itself writes (created, invited, role changed, limit changed, disabled
    or enabled, deleted or restored). No engagement here: sending and replies are Analytics' job. */
-function logAct(cid,text){ACTIVITY.unshift({client:cid,who:ME().name,when:"just now",text,at:Date.now()})}
+let ACT_HOLD=null;   /* vB P2 fix8-removal : G3-35, while a removal runs its Activity lines queue here */
+function actDeferred(fn,args){const q={items:[],dropped:false,rc:false}; ACT_HOLD=q; let r; try{r=fn.apply(null,args)}finally{ACT_HOLD=null}
+ const go=()=>{if(q.dropped) return; q.items.forEach(f=>f()); if(q.items.length&&typeof view!=="undefined"&&view&&view.name==="activity") render()};
+ if(!q.items.length) return r; if(q.rc) setTimeout(go,8000); else go(); return r}   /* vB P2 fix8-removal : written when the 8 s Undo window closes (at once when no Undo was offered) */
+function logAct(cid,text){if(ACT_HOLD){const t0=Date.now(); ACT_HOLD.items.push(()=>{logAct(cid,text); ACTIVITY[0].at=t0}); return}   /* vB P2 fix8-removal : stamped with the click */
+ ACTIVITY.unshift({client:cid,who:ME().name,when:"just now",text,at:Date.now()})}
 /* change 204: the same entry, named for whoever is acting, client sessions included */
 function seqAct(c,text){ACTIVITY.unshift({client:c.id,who:seqWho(c),when:"just now",text,at:Date.now()})}
 /* ═══ change 294, 15 Oct 2026: Activity takes the round-2 design (fd/record-activity.html#at), in Saleshandy's
@@ -5889,6 +5901,18 @@ function raLog(c,rows){
 /* change 353: production's table pagination (ui/table/components/table-pagination.tsx, _table.scss &--pagination,
    _pagination.scss). Page numbers as react-ultimate-pagination gives them: boundary 1, siblings 1, ellipsis, no first and last */
 const RA_SIZES=[25,50,100];
+/* vB P2 fix8-pagers : Users (pp), Work queue (wq), Webhooks (wh) and a workspace's Members (mm) page at 25 with pgBar, hidden at 25 or fewer.
+   A filter or search changes sig and returns to page 1; the page is clamped, so removing the last row of the last page steps back one page. */
+var FX8={pp:{p:1,sz:25,sig:null},wq:{p:1,sz:25,sig:null},wh:{p:1,sz:25,sig:null},mm:{p:1,sz:25,sig:null}};
+function fx8Page(k,N,sig){const S=FX8[k]; if(sig!=null&&S.sig!==sig){S.sig=sig; S.p=1} const n=Math.max(1,Math.ceil(N/S.sz)); S.p=Math.min(Math.max(1,S.p),n); return {p:S.p,n,from:(S.p-1)*S.sz,to:Math.min(N,S.p*S.sz)}}
+function fx8Bar(k,N,g){return N<=RA_SIZES[0]?"":pgBar(k,N,FX8[k].sz,g.p,g.n)}
+(function(){const K=Object.keys(FX8), top=()=>{const pg=document.getElementById("page"); if(pg) pg.scrollTop=0};
+ document.addEventListener("click",e=>{const t=e.target&&e.target.closest; if(!t) return; for(const k of K){const b=e.target.closest("[data-"+k+"pg]"); if(b){e.preventDefault(); FX8[k].p=+b.getAttribute("data-"+k+"pg"); render(); top(); return}}});
+ document.addEventListener("submit",e=>{const f=e.target; if(!f||!f.id) return; for(const k of K) if(f.id===k+"Go"){e.preventDefault(); const i=document.getElementById(k+"GoIn"), n=Number(i.value), max=Number(i.max);
+  if(!Number.isInteger(n)||n<1||n>max){i.classList.add("is-err"); return} FX8[k].p=n; render(); top(); return}});
+ document.addEventListener("input",e=>{const i=e.target; if(i&&i.id&&/^(pp|wq|wh|mm)GoIn$/.test(i.id)) i.classList.remove("is-err")});
+ new MutationObserver(()=>{K.forEach(k=>{const d=document.getElementById(k+"Size"); if(d&&!d.dataset.fx8){d.dataset.fx8="1"; wireDD(document,k+"Size",v=>{if(v){FX8[k].sz=+v; FX8[k].p=1; render(); top()}})}})}).observe(document.documentElement,{childList:true,subtree:true});
+})();
 function raPgItems(cur,total){const B=1,S=1; if(total<=B*2+S*2+3) return Array.from({length:total},(_,i)=>i+1);
  const end0=total-B+1, sS=Math.max(Math.min(cur-S,total-B-S*2-1),B+2), sE=Math.min(Math.max(cur+S,B+S*2+2),end0-2), out=[];
  for(let i=1;i<=B;i++) out.push(i);
@@ -6522,14 +6546,15 @@ function rMembers(c){
  /* change 304: one list as People's, client users first; the Type column says which kind (not on the own workspace, which has one kind) */
  const ty=false, nc=4, none=t=>`<tr class="rmt-none"><td colspan="${nc}">${t}</td></tr>`;
  const noMember=ed&&!c.own&&!tm.some(r=>!r.fixed);
+ const mmAll=(c.own?[]:cl.map(r=>["c",r])).concat(tm.map(r=>["t",r])), g8=fx8Page("mm",mmAll.length,c.id), mmP=mmAll.slice(g8.from,g8.to);   /* vB P2 fix8-pagers : G5-26 */
  /* with no select in the table, a role sits on its header; next to selects it lines up with their text */
  const anySel=ed&&(cl.some(r=>!r.off)||tm.some(r=>!r.fixed&&!r.off));
  return `<div class="rmt">
   ${lead}${rmInviteHTML(c)}
   <div class="panel rmt-sheet"><table class="rmt-t${anySel?"":" rmt-t--plain"}${ty?"":" rmt-t--own"}"><colgroup><col class="rmt-c1">${ty?'<col class="rmt-c2">':""}<col class="rmt-c3"><col class="rmt-c4"><col class="rmt-c5"></colgroup>
    <thead><tr><th scope="col">Member</th>${ty?'<th scope="col">Type</th>':""}<th scope="col">Role</th><th scope="col">Status</th><th scope="col" class="rmt-hact"><span class="rmt-sr">Actions</span></th></tr></thead>
-   <tbody>${c.own?"":cl.map(r=>rmClientRow(c,r,ed,can,ty)).join("")}${tm.map(r=>rmTeamRow(c,r,ed,can,ty)).join("")}</tbody>
-  </table></div></div>`;
+   <tbody>${mmP.map(([k,r])=>k==="c"?rmClientRow(c,r,ed,can,ty):rmTeamRow(c,r,ed,can,ty)).join("")}</tbody>
+  </table></div>${fx8Bar("mm",mmAll.length,g8)}</div>`;
 }
 /* change 293: one listener per event, as the Limits tab does, so every repaint keeps working */
 const rmOn=()=>view.name==="record"&&tab==="members"&&ctx==="agency"&&!asClient&&byId[view.id];
@@ -6746,7 +6771,8 @@ function hoRmHTML(){const m=modal, c=byId[m.ws], p=personOf(m.key); if(!c||!p) r
  const one=hoOne(p,c.id), hLine="Hand over "+hoLine(hoOwn(p.email,c.id),hoKeyCnt1(p,c.id)).replace(/, (?=[^,]*$)/," and ")+" to"+(one?" "+invEsc(one.label.replace(/^You$/,"you")):""), sel=one?"":ddHTML("prmto_"+c.id,m.to[c.id]||"",hoGroups(p,c.id),{placeholder:"Pick someone"});   /* vB P2 fix2-s12 : one workspace is already in the title, so a sentence and a select, no table */
  return card(`Remove ${who} from ${invEsc(c.name)}?`,`${lead}<div class="field ut-ho"><span class="flabel">${hLine}</span>${sel}${tk?`<p class="sub nc-hint">${tk}</p>`:""}</div>`/* vB P2 review-handover */,
   `<button class="shd-button shd-button--tertiary" data-mclose>Cancel</button><button class="shd-button shd-button--danger" data-hormgo>Hand over and remove</button>`,"ac ut-m hx")}
-function utRemove(c,key,pick){const p=personOf(key); if(!p) return; let HO=null;   /* vB P2 handover: pick */
+function utRemove(c,key,pick){return actDeferred(utRemove0,arguments)}/* vB P2 fix8-removal */
+function utRemove0(c,key,pick){const p=personOf(key); if(!p) return; let HO=null;   /* vB P2 handover: pick */
  const ho=()=>{HO=pick?hoApply(p,[c.id],pick,true/* vB P2 review-handover */):null; return HO&&HO.sentence?" "+HO.sentence:""}, back=()=>{if(HO) HO.undo()};   /* vB P2 handover */
  if(p.kind==="client"){const L=c.users||[], i=L.findIndex(u=>u[0]===p.email); if(i<0||L.length===1) return; const u=L[i];
   const hs=ho(); L.splice(i,1);   /* vB P2 handover */
@@ -6930,7 +6956,7 @@ function rlSheetHTML(c){const gate=limGate(c);   /* change E002: no limit yet re
  if(!rows) return `<div class="panel rlt-sheet"><p class="sub rlt-own">On its own plan.</p></div>`;
  const two=!!c.cnOwn&&!c.own, lft=two&&RLT_RO&&asClient;   /* vB P2 fix-s11: two sources, a column each, own plan first */
  return `<div class="panel rlt-sheet">${c.own||RLT_RO?"":`<div data-rlsumw>${rlSumHTML()}</div>`}<table class="ulr-t ulr-tp rlt-t2${two?" rlt-two":""}${RLT_RO?" rlt-ro":""}${lft?" rlt-cl":""}${rltCro(c)?" rlt-cro":""}" ${c.own?"":` style="--ulr-uw:${rlUw(c)}ch;--ulr-lvw:${rlLvw(c)}ch"`}><colgroup><col class="ulr-c1"><col class="ulr-cu">${two?'<col class="rlt-cown">':""}<col class="ulr-cv">${lft?'<col class="rlt-cleft">':""}<col class="ulr-cg"><col class="ulr-cp"><col class="rlt-crn">${rltCro(c)?'<col class="rlt-cac">':""}</colgroup>
-  <thead><tr class="th-one"><th>Resource</th><th class="ulr-r">Used</th>${two?`<th class="ulr-r ulr-lh">${asClient?"From your plan":"From client's plan"}</th>`:""}<th class="ulr-r ulr-lh">${two?"From "+cnxEsc(AGENCY.name):"Limit"}</th>${lft?'<th class="ulr-r rlt-lh">Left</th>':""}<th class="ulr-p ulr-gh" colspan="2">Usage</th><th class="rlt-rnh">Renewal</th>${rltCro(c)?`<th class="rlt-ach"${rltAsk(c)?' aria-label="Actions"':""}></th>`:""}</tr></thead><tbody>${rows}</tbody></table>${c.own||RLT_RO?"":`<div class="e164-dock e173-dock" data-rldock>${rlDockHTML2(c)}</div>`}</div>`}   /* vE E173 */
+  <thead><tr class="th-one"><th>Resource</th><th class="ulr-r">Used</th>${two?`<th class="ulr-r ulr-lh">${asClient?"From your plan":"From client's plan"}</th>`:""}<th class="ulr-r ulr-lh">${two?`<span class="rlt-hn"${AGENCY.name.length>16?` title="From ${cnxEsc(AGENCY.name)}"`:""}>From ${cnxEsc(AGENCY.name)}</span>`:"Limit"/* vB P2 fix8-overflow : G2-84 */}</th>${lft?'<th class="ulr-r rlt-lh">Left</th>':""}<th class="ulr-p ulr-gh" colspan="2">Usage</th><th class="rlt-rnh">Renewal</th>${rltCro(c)?`<th class="rlt-ach"${rltAsk(c)?' aria-label="Actions"':""}></th>`:""}</tr></thead><tbody>${rows}</tbody></table>${c.own||RLT_RO?"":`<div class="e164-dock e173-dock" data-rldock>${rlDockHTML2(c)}</div>`}</div>`}   /* vE E173 */
 /* the consequence line: 263's wording, plus where more capacity lives when the plan is short */
 function rlFxLine(D,k,id){if(RL&&RL.nb&&RL.nb[k]) return `<span class="ul3-mk">${NUM_ERR}</span>`;   /* vE E075 fix 5 */
  const e=ul3EdFx(D,k,id);
@@ -7571,6 +7597,7 @@ function vPeople(){
    <span class="pp-status">${ppStatus(r)}</span>${lgCells(r)/* vB P2 acct */}
    <span class="pp-end"><button class="ubtn pp-more" data-ppcl="${r.key}" aria-label="Actions for ${r.name}">${kebab}</button>${PP.menu===r.key&&rowByKey(r.key)?peopleMenuHTML(rowByKey(r.key)):""}</span></div>`;
  const row=r=>r.c?clRow(r):teamRow(r);
+ const g8=fx8Page("pp",rows.length,[tab,on,q,JSON.stringify(PP.ws),JSON.stringify(PP.role)].join("|")), rowsP=rows.slice(g8.from,g8.to);   /* vB P2 fix8-pagers : G3-22 */
  const wsOpts=myClients();
  const ph=on?"Search invites":all?"Search all users":tab==="team"?"Search your team":"Search client users";
  const empty=on?(invN?"No invite matches":"No invites waiting"):PP.ws!=="all"&&!PP.ws.length?"Tick at least one workspace":all?"No one matches":tab==="team"?"No one on your team matches":"No client user matches";   /* vE E125: titles now, no full stop */
@@ -7584,7 +7611,7 @@ function vPeople(){
     </div>
    <div class="pp-tb-a">${acDlBtn()/* vB P2 fix-s17 */}<button type="button" class="linkbtn pp-rolelink" data-pproles>What each role can do</button>
    <button class="shd-button shd-button--primary" data-invite=""><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="width:16px;height:16px;margin-right:6px"><path d="M12 5v14"/><path d="M5 12h14"/></svg>Invite users</button></div></div>
-  ${`<section class="pp-sec">${head}${rows.length?rows.map(row).join(""):emptyBlock}</section>
+  ${`<section class="pp-sec">${head}${rows.length?rowsP.map(row).join(""):emptyBlock}</section>${fx8Bar("pp",rows.length,g8)}
   ${rows.length<total?`<span class="sub pp-foot">Showing ${rows.length} of ${total} ${on?"invites":all?"users":tab==="team"?"on your team":"client users"}</span>`:""}`}</div>`;
 }
 /* vE E084: the People Workspace filter as a checkbox list: Select all on top (mixed when some are ticked), then every
@@ -7896,7 +7923,8 @@ document.addEventListener("keydown",e=>{if(e.key==="Escape"&&PX_MENU&&view.name=
 /* Save: one write that does what the form shows, whichever sides it crosses; Undo puts everything back */
 function pxSnap(){const s=[PEOPLE,LASTSEEN,INVITED,DISABLED].map(o=>JSON.stringify(o)), U=JSON.stringify(CLIENTS.map(c=>c.users||[]));
  return ()=>{[PEOPLE,LASTSEEN,INVITED,DISABLED].forEach((o,i)=>{const n=JSON.parse(s[i]); Object.keys(o).forEach(k=>delete o[k]); Object.assign(o,n)}); JSON.parse(U).forEach((u,i)=>{CLIENTS[i].users=u})}}
-function pxSave(){const E=PA_ED; if(!E) return; const p=personOf(E.key); if(!p){PA_ED=null; render(); return}
+function pxSave(){return actDeferred(pxSave0,arguments)}/* vB P2 fix8-removal : a role change that hands records over waits for the Undo window too */
+function pxSave0(){const E=PA_ED; if(!E) return; const p=personOf(E.key); if(!p){PA_ED=null; render(); return}
  const d=E.d, c=pxCast(p); if(!pxDirty(p)||pxInvalid(d)){E.tried=true; render(); return}
  const hoIds=hoOwed(p); if(!hoIds.every(id=>E.ho[id])){render(); return}   /* vE E073 */
  const snap=pxSnap(), cross=d.side!==c.kind, email=p.email, nm=p.name, first=p.first, art=roleA, wn=id=>pxW(id).name;
@@ -10281,7 +10309,7 @@ const dnAge=t=>ageDays(String(t||"").toLowerCase());
 const dnDisc=c=>c.disabled?[]:(c.mailboxes||[]).filter(m=>m[1]==="Disconnected");
 /* vB P2 r5-agency-misc: A10. When an account was disconnected, from the newest Activity entry for it, in whole days before the demo's today */
 function dnDiscAge(addr){if(typeof actAll!=="function") return ""; const e=actAll().filter(x=>x.k==="mail_disconnected"&&x.a&&x.a.addr===addr).sort((a,b)=>b.t-a.t)[0]; if(!e) return "";
- const day=t=>{const d=new Date(t); d.setHours(0,0,0,0); return d.getTime()}, n=Math.round((day(actNow())-day(e.t))/864e5); return n<=0?"today":n===1?"yesterday":n+" days ago"}
+ const day=t=>{const d=new Date(t); d.setHours(0,0,0,0); return d.getTime()}, n=Math.round((day(actNow())-day(e.t))/864e5); return n<=0?"today":n===1?"yesterday":n>30?"on "+(d=>d.getDate()+" "+["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"][d.getMonth()]+(d.getFullYear()!==new Date(actNow()).getFullYear()?" "+d.getFullYear():""))(new Date(e.t)):n+" days ago"}/* vB P2 fix8-copy : G1-33 : past 30 days the date */
 /* the agency's bell events that start here: records handed to you, an email account a Collaborator connected (D2: it left the Work queue),
    and production's own "Email Disconnected" (email-account-disconnected), one for each account the system disconnected in a workspace you are on.
    That one repeats a Work queue row: production sends it, so the bell draws it, with production's sentence and its Reconnect (vB P2 r7-bell).
@@ -10292,9 +10320,10 @@ function dnItems(){   /* vB P2 wq-d1d5 */   /* vB P2 r7-bell */
  if(ME().role!=="Member") myWorkspaces().forEach(c=>COLLAB_NOTES.filter(x=>x.ws===c.id).forEach(x=>out.push({ref:x,ty:"email-account-connected",t:x.t/* vB P2 fix-s03 */,html:`<b class="bell-em">${x.email}</b> was connected in ${c.name} by <b class="bell-em">${x.who}</b>.`/* vB P2 fix3-L1 : E101 */,when:x.when,act:{l:"View Email Accounts",go:`seqadd|${c.id}|${x.email}`}})));
  /* production's sentence, word for word, with its two closing quote marks (email-sender sentences.enum.ts: EmailAccountDisconnected) */
  const mine=myWorkspaces().map(c=>c.id); if(typeof actAll==="function") actAll().filter(e=>e.k==="mail_disconnected"&&!e.by&&e.a&&e.a.addr&&mine.indexOf(e.ws)>-1)
-  .forEach(e=>out.push({ref:e,ty:"email-account-disconnected",t:e.t,html:`Your email account <b>\u201C${cnxEsc(e.a.addr)}\u201D</b> has been disconnected. Please reconnect to resume sending the emails.`,act:{l:"Reconnect",go:`mbx|${e.ws}|${e.a.addr}`}}));
+  .forEach(e=>{const w=byId[e.ws], on=!!w&&!w.disabled&&!w.deletedOn&&(w.mailboxes||[]).some(m=>m[0]===e.a.addr&&m[1]==="Disconnected");/* vB P2 fix8-stale : the cause ended (reconnected, or the workspace disabled): history, no Reconnect, not counted as unread */
+  out.push({ref:e,ty:"email-account-disconnected",ended:!on,t:e.t,html:`Your email account <b>\u201C${cnxEsc(e.a.addr)}\u201D</b> has been disconnected. Please reconnect to resume sending the emails.`,act:on?{l:"Reconnect",go:`mbx|${e.ws}|${e.a.addr}`}:null})});
  /* DEMO DATA (the wq-bell review state): production's Sequence Paused, drawn as production draws it */
- BELL_DEMO.filter(x=>mine.indexOf(x.ws)>-1).forEach(x=>out.push({ref:x,ty:x.ty,t:x.t,html:x.html,act:x.act}));
+ BELL_DEMO.filter(x=>mine.indexOf(x.ws)>-1).forEach(x=>{const w=byId[x.ws], q=w&&(w.sequences||[]).find(z=>x.act&&x.act.go.endsWith("|"+z.name)); out.push({ref:x,ty:x.ty,t:x.t,html:x.html,act:x.act&&w&&!w.disabled&&!(q&&q.state!=="Paused")?x.act:null})/* vB P2 fix8-stale : no Resume once it is running again or its workspace is disabled */});
  return out}
 /* 300.1: the payment banner; calm draws nothing */
 function dnHTML(){const g=graceBanner(); return g?`<div class="dn-w">${g}</div>`:""}
@@ -10313,7 +10342,7 @@ function bellItems(){const I=(solo&&ctx==="cnxe")?cnxeShellBell()/* vB P2 review
 const BELL_READ=new Map(), BELL_T=new WeakMap(), BELL_MS=200, BELL_DEMO=[]; let BELL_CUR=[], BELL_LOAD=false, BELL_LT=0;
 const bellWho=()=>(asClient||solo)?"c:"+(ACTING_EMAIL||ctx):"a:"+ME().email;
 const bellSeen=()=>{const k=bellWho(); if(!BELL_READ.has(k)) BELL_READ.set(k,new WeakSet()); return BELL_READ.get(k)};
-const bellUnread=x=>!!x.ref&&!bellSeen().has(x.ref);
+const bellUnread=x=>!!x.ref&&!x.ended/* vB P2 fix8-stale */&&!bellSeen().has(x.ref);
 /* when the event happened. One with its own time (x.t) keeps it; another is stamped the first time the bell reads it, and a
    seeded demo event that carries a day word only gets a fixed time on that day */
 function bellAt(x){if(x.t!=null) return x.t; const r=x.ref; if(!r) return 0; let t=BELL_T.get(r);
@@ -10764,7 +10793,7 @@ function vAgencyMod(){
   const overridden=t=>live.filter(c=>(CLIENT_TMPL[c.id]||[]).some(o=>o.base===t.id)).length;
   body=`<div class="panel">
    <div class="panel-h"><span class="panel-t">Your library</span>
-    <span class="sub">${TEMPLATES.length} templates, ${shared} published to every workspace, ${locked} locked</span></div>
+    <span class="sub">${TEMPLATES.length} ${TEMPLATES.length===1?"template":"templates"}, ${shared} published to every workspace, ${locked} locked</span></div>
    <div class="tscroll"><table class="organism" style="min-width:880px">
     <thead><tr><th>Template</th><th>Where it appears</th><th>Workspace can edit</th>
      <th class="ar">In sequences</th><th class="ar">Workspaces</th><th>Last edited</th></tr></thead>
@@ -11463,6 +11492,11 @@ function rpItem(v,l,p,out){
  return `<div class="rp-it"><div class="rp-iv"><b>${f(v)}</b>${p!=null?`<span class="rp-pc">(${p})</span>`:""}${out?`<button type="button" class="rp-chv" aria-label="${l} outcomes" aria-haspopup="dialog" aria-expanded="${!!open}" data-rpdd="sent:${id}">${RP_I.chev}</button>`:""}</div><div class="rp-il">${l}</div>
   ${t?`<div class="rp-tr ${t>0?"up":"dn"} u-tip" tabindex="0" data-uwtip="${t>0?"Up":"Down"} ${Math.abs(t)}% from the previous period">${up?RP_UP:RP_DN}<span>${Math.abs(t)}%</span></div>`:""}
   ${open?`<div class="rp-menu rp-menu--sent${id==="neutral"?" is-end":""}" role="dialog" aria-label="${l} outcomes">${out.map(([n,x])=>`<div class="rp-sto"><span class="rp-sti ${id}"></span><span class="rp-stn">${n}</span><span class="rp-stc">${f(x)}</span><span class="rp-stp">${tot?Math.round(x/tot*100):0}%</span></div>`).join("")}</div>`:""}</div>`}
+/* vB P2 fix8-overflow : G4-03, a number that leaves its card or runs into its neighbour puts the second card on its own row */
+function rpFit(){document.querySelectorAll(".rp-stats").forEach(st=>{st.classList.remove("rp-wrap"); let bad=false;
+ st.querySelectorAll(".rp-sc").forEach(c=>{const r=c.getBoundingClientRect(); let prev=null; c.querySelectorAll(".rp-it").forEach(i=>{const x=i.getBoundingClientRect(); if(x.right>r.right-1||x.left<r.left+1||(prev!==null&&x.left<prev-0.5)) bad=true; prev=x.right})});
+ if(bad) st.classList.add("rp-wrap")})}
+new MutationObserver(()=>{if(document.querySelector(".rp-stats")) rpFit()}).observe(document.documentElement,{childList:true,subtree:true}); window.addEventListener("resize",rpFit);
 const rpNoData=c=>{const D=rpData(c); return !D.on.length||(!rpSum(D.on,"contacted")&&!rpSum(D.on,"sent"))};
 const rpCard=(items,cls)=>`<div class="rp-sc${cls?" "+cls:""}">${items.join('<span class="rp-sep" aria-hidden="true"></span>')}</div>`;
 function rpCards(rows,withAdded,useSent){
@@ -11834,17 +11868,17 @@ function hpBounce(M,SW){const fac=SW.map((_,i)=>0.6+((i*37)%9)/10), tot=SW.reduc
 function wsState(c){return c.disabled?"Disabled":c.sent===0?"New":"Active"}
 /* change 291 (audit P0-1): while payment has failed nothing sends, so a workspace that would be
    Active is shown Paused, the banner's word. Only the tables and the Workspaces card use it. */
-const wsShownState=c=>{const s=wsState(c);/* vB P2 fix4-B */ return s==="Active"&&(grace()&&!c.cnOwn/* vB P2 foundation: C10 */||wsEmailsUsedUp(c))?"Paused":s};
+const wsShownState=c=>{const s=wsState(c);/* vB P2 fix4-B */ return s==="Active"&&(grace()&&!c.cnOwn/* vB P2 foundation: C10 */||wsEmailsUsedUp(c)||cnxpStopped(c)/* vB P2 fix8-planend */)?"Paused":s};
 const wsEmailsUsedUp=c=>{const r=RES.sends&&RES.sends.rows[c.id]; return !!r&&r.cap>0&&r.used>=r.cap&&!c.cnOwn&&!c.own&&!c.disabled&&!limGate(c)};   /* vB P2 fix-shared */
 /* change 359 (Hitesh: "workspace status should be actual status only, new is not the status"): the Status column
    shows Active, Paused or Disabled; a workspace with nothing sent yet is enabled, so Active (Paused if payment failed) */
-const wsStatus=c=>{const s=wsShownState(c); return s==="New"?(grace()?"Paused":"Active"):s};
+const wsStatus=c=>{const s=wsShownState(c); return s==="New"?(grace()||cnxpStopped(c)/* vB P2 fix8-planend */?"Paused":"Active"):s};
 /* colour only means "needs you": grey for the states, amber for Paused */
 function wsStateDot(s){return s==="Paused"?"#D97706":"var(--gray-11)"}
 /* vE E100: Disabled reads in the same grey as Active; only Deleted is dimmed */
 function wsStatusCell(c){
  if(c.deletedOn) return '<td><span class="ws-stat is-off">Deleted</span><span class="cs stackb">'+c.deletedOn+', 30 days to restore</span></td>';   /* vE E075 fix 3 */
- const t=wsStatus(c), gp=t==="Paused"&&grace()&&!(c.cnOwn&&c.cnOwn.lapsed)/* vB P2 fix-s01 : dash-pay 6 */, sub=t==="Paused"?(grace()&&!wsEmailsUsedUp(c)?"":"emails used up"):"";/* vB P2 fix4-B */   /* vE E100: Disabled carries no date */
+ const t=wsStatus(c), gp=t==="Paused"&&grace()&&!(c.cnOwn&&c.cnOwn.lapsed)/* vB P2 fix-s01 : dash-pay 6 */, sub=t==="Paused"?((grace()&&!wsEmailsUsedUp(c))||c.cnOwn/* vB P2 fix8-planend */?"":"emails used up"):"";/* vB P2 fix4-B */   /* vE E100: Disabled carries no date */
  return '<td><span class="ws-stat'+(t==="Paused"&&!gp?' is-need':' is-calm')+'">'+t+'</span>'+(sub?'<span class="cs stackb">'+sub+'</span>':'')+'</td>'}
 const HP_TITLE={usage:"Usage",mbx:"Email accounts",seq:"Sequences",pa:"Prospects added",sent:"Emails sent",bounce:"Bounce rate",rep:"Email reply rate",leads:"Leads revealed"};
 const HP_MOD={usage:["limits","Limits"],mbx:["accounts","Email Accounts"],seq:["sequences","Sequences"],pa:["sequences","Sequences"],sent:["sequences","Sequences"],bounce:["sequences","Sequences"],rep:["inbox","Unified Inbox"],leads:["leads","Lead Finder"]};
@@ -12445,8 +12479,10 @@ function apInteg(c){const d=apD(c), T=apTpl("integ-page:card"), cards=[];
  return AP_F["integ-page"].replace("@@CARD@@",cards.join(""))}
 function apLiDetail(c,slug){const d=apD(c), who=d.li[slug].by; return apFill(AP_F[slug==="aimfox"?"integ-li-detail":"integ-li-detail2"],{U:apEsc(who)})}
 const apTrunc=u=>u.length>24?u.slice(0,24)+"...":u;
+/* vB P2 fix8-overflow : G5-05, production's webhook list cuts the name at 40 and the URL at 24 characters with a tooltip (webhook-name-field.tsx:15, webhook-url-field.tsx:18) */
+const hkCut=(t,x,tag)=>{if(x.name.length>40) t=t.replace('<span class="ax1">@@N@@</span>',()=>'<span class="ax1" title="'+apEsc(x.name)+'">'+apEsc(x.name.slice(0,40))+"..."+tag+"</span>"); if(x.url.length>24) t=t.replace('title="@@URL@@">@@URL@@</span>',()=>'title="'+apEsc(x.url)+'">'+apEsc(apTrunc(x.url))+"</span>"); return t};
 /* the row's data-ap index is the webhook's position; the template carries it as @@I@@ (initials use the same token), so rows are filled one by one */
-function apHookRows(c){const d=apD(c), T=apTpl("hook-list:row"), ini=n=>n.split(" ").map(x=>x[0]).join("").slice(0,2).toUpperCase();
+function apHookRows(c){const d=apD(c), T=apTpl("hook-list:row"), ini=n=>initials(n);/* vB P2 fix8-avatar : shared helper */
  return d.hooks.map((x,i)=>{const t=T[x.failed?1:x.status==="paused"?2:0].replace(/data-ap="(\w+)\|@@I@@"/g,'data-ap="$1|'+i+'"'); return apFill(t,{N:apEsc(x.name),C:x.ev.length,URL:apEsc(apTrunc(x.url)),S:x.sent,I:ini(x.by)})}).join("")}
 function apEvRows(sel,tplFrag){const T=apTpl(tplFrag+":ev"), un=T[1], ck=T[0], info=(T[11].match(/@@LBL@@([\s\S]*?)<\/span><\/label>/)||[,""])[1];
  return AP_EV.map(([key,lbl],i)=>{let t=sel.indexOf(key)>-1?ck:un; if(i>=11) t=t.replace("@@LBL@@","@@LBL@@"+info); return apFill(t,{LBL:lbl,I:i})}).join("")}
@@ -12682,7 +12718,7 @@ const acWsOne=()=>acWsList().filter(w=>!RP.wsOff[w.id]).length===1;   /* vB P2 r
 const acWsName=id=>((byId[id]||{}).name||"").replace(/\s*\((Your|Agency) workspace\)$/,"");   /* vB P2 fix2-s16: plain name in table cells and the sequence list */
 const acWsTd=r=>{const n=acWsName(r.ws).replace(/&/g,"&amp;"); return `<td><span class="rp-c"><span class="ac-wsn" title="${n.replace(/"/g,"&quot;")}">${n}</span></span></td>`};
 /* AgencyClientFilters' label: "All clients", "1 client selected", "3 clients selected" */
-function acWsLabel(){const L=acWsList(), n=L.filter(w=>!RP.wsOff[w.id]).length; return n===L.length?(ME().role==="Owner"?"All workspaces":"Your "+n+" workspaces")/* vB P2 fix-s16: an Account Admin sees only theirs */:n===1?L.find(w=>!RP.wsOff[w.id]).name.replace(/\s*\((Your|Agency) workspace\)$/,"").replace(/&/g,"&amp;")/* vB P2 fix3-L6 : E164 *//* vB P2 r7-activity */:n+" workspaces selected"}
+function acWsLabel(){const L=acWsList(), n=L.filter(w=>!RP.wsOff[w.id]).length; return n===L.length?(ME().role==="Owner"?"All workspaces":n===1?"Your workspace":"Your "+f(n)+" workspaces")/* vB P2 fix-s16: an Account Admin sees only theirs */:n===1?L.find(w=>!RP.wsOff[w.id]).name.replace(/\s*\((Your|Agency) workspace\)$/,"").replace(/&/g,"&amp;")/* vB P2 fix3-L6 : E164 *//* vB P2 r7-activity */:n+" workspaces selected"}
 function acWsMenu(){const L=acWsList(), dr=RP.wsDraft||RP.wsOff, q=(RP.wsQ||"").trim().toLowerCase(), list=L.filter(w=>!q||w.name.toLowerCase().indexOf(q)>-1), allOn=L.every(w=>!dr[w.id]);
  const e=s=>String(s).replace(/&/g,"&amp;").replace(/"/g,"&quot;");
  return `<div class="rp-menu rp-menu--tr" role="dialog" aria-label="Workspaces"><div class="rp-trs">${RP_I.search}<input type="text" id="acWsQ" placeholder="Search" aria-label="Search workspaces" autocomplete="off" value="${e(RP.wsQ||"")}"></div>
@@ -12718,9 +12754,22 @@ function acApD(){const d=ACCT_AP;
   A.unshift=function(x){if(x&&!x.reach) x.reach=AC.reach==="all"?"all":(AC.reach||[]).slice(); return Array.prototype.unshift.call(this,x)}});
  /* read-only: an integration reads as connected when any workspace has it */
  ["crm","li"].forEach(k=>{d[k]=new Proxy({},{get:(t,s)=>{const w=acWsList().find(w=>apD(w)[k][s]); return w?apD(w)[k][s]:undefined},set:()=>true,deleteProperty:()=>true})});
- return d}
+ return acApScoped(d)/* vB P2 fix8-admin-keys : an Account Admin gets only the records inside the workspaces they can open */}
 const acConnWs=(k,slug)=>acWsList().filter(w=>apD(w)[k][slug]);
 const acReachOk=r=>r==="all"||(Array.isArray(r)&&r.length>0);
+/* vB P2 fix8-admin-keys : G5-01. null for an Account Owner (everything); otherwise the ids of the workspaces the person can open.
+   A record is theirs to see and manage only when its whole reach sits inside those ids: "All workspaces" never does, and neither does an empty reach. */
+function acScope(){const m=ME(); return m.role==="Owner"||!m.ws?null:m.ws}
+function acVisible(x){const sc=acScope(); return !sc||(!!x&&Array.isArray(x.reach)&&x.reach.length>0&&x.reach.every(id=>sc.indexOf(id)>-1))}/* vB P2 fix8-admin-keys */
+function acApScoped(d){const sc=acScope(); if(!sc) return d;
+ const vis=acVisible, v=Object.create(d);
+ /* the same arrays the Owner sees, filtered; changes made through them land in the store, so list indexes stay the ones the handlers use */
+ ["keys","mcp","hooks"].forEach(k=>Object.defineProperty(v,k,{enumerable:true,
+  get(){const S=d[k], f=S.filter(vis);
+   f.splice=function(i,c){const out=[]; const n=c===undefined?f.length-i:c; const T=f.slice(i,i+n); T.forEach(t=>{const j=S.indexOf(t); if(j>-1) out.push(S.splice(j,1)[0])}); return out};
+   f.unshift=function(x){return S.unshift(x)}; f.push=function(x){return S.push(x)}; return f},
+  set(a){const S=d[k], keep=S.filter(x=>!vis(x)); S.splice(0,S.length,...a,...keep)}}));
+ return v}
 const acReachFull=r=>r==="all"?"All workspaces":(r||[]).map(acWsName).filter(Boolean).join(", ");
 const acReachTxt=r=>{if(r==="all") return "All workspaces"; const N=(r||[]).map(acWsName).filter(Boolean); return N.length>2?N.slice(0,2).join(", ")+" and "+(N.length-2)+" more":N.join(", ")};   /* vB P2 review-api-analytics : a long list pushed Created By and Actions off the page */
 const rvTitle=(c,r)=>{const t=acReachFull(r); [c].concat([...c.querySelectorAll("[title]")]).forEach(x=>{if(x.hasAttribute("title")) x.setAttribute("title",t)})};
@@ -12875,14 +12924,14 @@ apKeyCreate=function(c){
 /* R4. An account webhook's Workspaces could be seen in the list and never changed: its detail page carries the same field, and Save keeps it */
 const rvOnDetail=()=>acOnApi()&&AP.k==="webhook"&&AP.hook&&AP.hook.v==="detail";
 function rvHookDetail(){if(!rvOnDetail()){AC.rvDet=null; return} if(AP.hook.tab==="logs") return;
- const w=ACCT_AP.hooks[AP.hook.id], f=document.querySelector('.apx-acct [data-ap="url"]'), n=document.querySelector('.apx-acct [data-ap="name"]'); if(!w||!f||!n||document.querySelector(".ac-hw")) return;
+ const w=acApD().hooks[AP.hook.id]/* vB P2 fix8-admin-keys */, f=document.querySelector('.apx-acct [data-ap="url"]'), n=document.querySelector('.apx-acct [data-ap="name"]'); if(!w||!f||!n||document.querySelector(".ac-hw")) return;
  let blk=f; while(blk.parentElement&&!blk.parentElement.contains(n)) blk=blk.parentElement; let nb=n; while(nb.parentElement!==blk.parentElement) nb=nb.parentElement;
  const lbl=[...nb.querySelectorAll("*")].find(x=>!x.children.length&&x.textContent.trim()==="Name"); AC.hookLbl=lbl?lbl.outerHTML:""; AC.selKind="hook"; AC.selOpts=acSelOpts();
  if(AC.rvDet!==w){AC.rvDet=w; AC.reach=w.reach==="all"?"all":(w.reach||[]).slice(); AC.selErr=false}
  const h=document.createElement("div"); h.className="ac-hw ac-hw--det "+nb.className; h.style.setProperty("--ac-hw-w",n.getBoundingClientRect().width+"px"); h.innerHTML=acSelHTML(AC.selOpts); blk.parentElement.insertBefore(h,blk.nextSibling)}
 new MutationObserver(rvHookDetail).observe(document.documentElement,{childList:true,subtree:true});
 window.addEventListener("click",e=>{if(!rvOnDetail()) return; const t=e.target.closest&&e.target.closest('.apx-acct [data-ap^="btn|"]'); if(!t||(t.textContent||"").trim()!=="Save") return;
- const w=ACCT_AP.hooks[AP.hook.id]; if(!w) return;
+ const w=acApD().hooks[AP.hook.id]/* vB P2 fix8-admin-keys */; if(!w) return;
  if(!acReachOk(AC.reach)){e.preventDefault(); e.stopImmediatePropagation(); AC.selErr=true; acSelPaint(); return}
  w.reach=AC.reach==="all"?"all":AC.reach.slice()},true);
 /* ═══ end vB P2 review-api-analytics ═══ */
@@ -12994,7 +13043,7 @@ apKeys=function(c){const d=apD(c), R=apReach(c); if(!d.keys.length&&!R.length) r
  const own=d.keys.map((x,i)=>{const r=apFill(T,{L:apEsc(x.label),U:apEsc(x.by),D:x.date,I:i});
   if(s18Mine(c,x.by)){acts++; return r.replace(/<i class="ax1c"[\s\S]*?<\/i>/,'<span class="ap-mg">Managed by client</span>')}
   acts++; return r.replace(/<i class="ax1c" data-ap="(keydel\|[^"]+)">([\s\S]*?)<\/i>/,(m,a,g)=>`<button type="button" class="ax1c ap-ibtn ap-ibtn--del" data-ap="${a}" aria-label="Delete ${apEsc(x.label)}" title="Delete">${g}</button>`)}).join("");
- const lk=s18Link("apikey"), acct=R.map(x=>{if(lk) acts++; return apFill(T,{L:apEsc(x.label)+tag,U:apEsc(x.by),D:x.date,I:"acct"}).replace('data-ap="row|acct"','data-apacct').replace(/<i [^>]*data-ap="keydel\|acct"[\s\S]*?<\/i>/,lk)}).join("");
+ const lk0=s18Link("apikey"), acct=R.map(x=>{const lk=acVisible(x)?lk0:""/* vB P2 fix8-admin-keys */; if(lk) acts++; return apFill(T,{L:apEsc(x.label)+tag,U:apEsc(x.by),D:x.date,I:"acct"}).replace('data-ap="row|acct"','data-apacct').replace(/<i [^>]*data-ap="keydel\|acct"[\s\S]*?<\/i>/,lk)}).join("");
  const h=AP_F["keys-list"].replace("@@ROW@@",()=>fx3SortKeys(own+acct));
  return acts?h:h.replace('<div class="ax0">','<div class="ax0 ap-noact">')};
 
@@ -13006,7 +13055,7 @@ apMcp=function(c){const d=apD(c), ban=AP.mcpBanner, R=s18Reach(c,"mcp");
  const own=d.mcp.map((x,i)=>{const nm=x.client||"Unknown Client", r=apFill(T[pick(x.client)],{C:apEsc(nm),U:apEsc(x.by),D:x.date,S:x.last,I:i});
   if(s18Mine(c,x.by)){acts++; return r.replace(X,'<span class="ap-mg">Managed by client</span>')}
   acts++; return r.replace(/<span class="ax47" title="Disconnect" data-ap="(disc\|[^"]+)">([\s\S]*?)<\/span>(?=<\/td>)/,(m,a,g)=>`<button type="button" class="ax47 ap-ibtn ap-ibtn--del" data-ap="${a}" aria-label="Disconnect ${apEsc(nm)}" title="Disconnect">${g}</button>`)}).join("");
- const lk=s18Link("mcp"), acct=R.map(x=>{if(lk) acts++; return apFill(T[pick(x.client)],{C:apEsc(x.client||"Unknown Client")+tag,U:apEsc(x.by),D:x.date,S:x.last,I:"acct"}).replace('data-ap="row|acct"','data-apacct').replace(X,lk)}).join("");
+ const lk0=s18Link("mcp"), acct=R.map(x=>{const lk=acVisible(x)?lk0:""/* vB P2 fix8-admin-keys */; if(lk) acts++; return apFill(T[pick(x.client)],{C:apEsc(x.client||"Unknown Client")+tag,U:apEsc(x.by),D:x.date,S:x.last,I:"acct"}).replace('data-ap="row|acct"','data-apacct').replace(X,lk)}).join("");
  const h=(ban?AP_F["mcp-list"]:AP_F["mcp-nobanner"]).replace("@@ROW@@",()=>own+acct);
  return acts?h:h.replace('<table class="ax3q">','<table class="ax3q ap-noact">')};
 
@@ -13064,19 +13113,20 @@ apLiDetail=function(c,slug){let h=_fx3LiDetail(c,slug); if(AP.liEdit!==slug) ret
  document.addEventListener("input",e=>{const t=e.target; if(!t||!t.matches||!t.matches("[data-apli]")) return; const b=document.querySelector('.ap-lie [data-ap="lisave"]'); if(b) b.disabled=!t.value.trim()});
 })();
 /* ---------- Webhook list: URLs cut by width, switch and menu are named buttons, the agency's webhooks show read only ---------- */
-apHookRows=function(c){const d=apD(c), T=apTpl("hook-list:row"), R=s18Reach(c,"hooks"), ini=n=>n.split(" ").map(x=>x[0]).join("").slice(0,2).toUpperCase(), tag=`<span class="ulr-tag ap-acct">${S18_TAG.hooks}</span>`;
+apHookRows=function(c){const d=apD(c), T=apTpl("hook-list:row"), R=s18Reach(c,"hooks"), ini=n=>initials(n)/* vB P2 fix8-avatar : shared helper */, tag=`<span class="ulr-tag ap-acct">${S18_TAG.hooks}</span>`;
  const url=t=>t.replace('<span class="axx">@@URL@@</span>','<span class="axx" title="@@URL@@">@@URL@@</span>');
  const own=d.hooks.map((x,i)=>{let t=T[x.failed?1:x.status==="paused"?2:0].replace(/data-ap="(\w+)\|@@I@@"/g,'data-ap="$1|'+i+'"');
   t=t.replace('<div class="axcv" data-ap="sw|'+i+'">','<div class="axcv" data-ap="sw|'+i+'" role="switch" tabindex="0" aria-checked="'+(x.status==="active")+'" aria-label="Active: '+apEsc(x.name)+'">')
    .replace(/<button class="axdd" type="button"><i class="axde" data-ap="(menu\|\d+)">/,'<button class="axdd ap-ibtn" type="button" data-ap="$1" aria-label="Actions for '+apEsc(x.name)+'"><i class="axde">');
   if(x.failed) t=t.replace('<div class="ax9g"><svg','<div class="ax9g" role="img" aria-label="Last delivery failed" title="Last delivery failed"><svg');
-  return apFill(url(t),{N:apEsc(x.name),C:x.ev.length,URL:apEsc(x.url),S:x.sent,I:ini(x.by)})}).join("");
- const lk=s18Link("webhook"), acct=R.map(x=>{let t=T[0].replace(/ data-ap="(\w+)\|@@I@@"/g,"").replace('<div class="axct"','<div class="axct ap-ro" data-apacct');
+  return apFill(hkCut(url(t),x,""),{N:apEsc(x.name),C:x.ev.length,URL:apEsc(x.url),S:x.sent,I:ini(x.by)})});
+ const lk0=s18Link("webhook"), acct=R.map(x=>{const lk=acVisible(x)?lk0:""/* vB P2 fix8-admin-keys */; let t=T[0].replace(/ data-ap="(\w+)\|@@I@@"/g,"").replace('<div class="axct"','<div class="axct ap-ro" data-apacct');
   t=t.replace('<div class="axcv">','<div class="axcv" role="switch" aria-checked="true" aria-disabled="true" aria-label="Active: '+apEsc(x.name)+'">').replace(/<button class="axdd" type="button">[\s\S]*?<\/button>/,lk);
-  return apFill(url(t),{N:apEsc(x.name)+tag,C:x.ev.length,URL:apEsc(x.url),S:x.sent,I:ini(x.by)})}).join("");
- return own+acct};
+  return apFill(hkCut(url(t),x,tag),{N:apEsc(x.name)+tag,C:x.ev.length,URL:apEsc(x.url),S:x.sent,I:ini(x.by)})});
+ const all8=own.concat(acct), g8=fx8Page("wh",all8.length,(c&&c.id||"")+"|acct"); return all8.slice(g8.from,g8.to).join("")+(all8.length>RA_SIZES[0]?"<!--fx8wh-->":"")};   /* vB P2 fix8-pagers : G5-09 */
 const _s18HookPage=apHookPage;
 apHookPage=function(c){const H=AP.hook; if(H.v==="list"&&!apD(c).hooks.length&&s18Reach(c,"hooks").length) return AP_F["hook-list"].replace("@@ROW@@",()=>apHookRows(c)); return _s18HookPage(c)};
+const _fx8HP=apHookPage; apHookPage=function(c){const h=_fx8HP(c); if(h.indexOf("<!--fx8wh-->")<0) return h; const n=apD(c).hooks.length+s18Reach(c,"hooks").length; return h.replace("<!--fx8wh-->","")+fx8Bar("wh",n,fx8Page("wh",n,null))};   /* vB P2 fix8-pagers : G5-09 */
 const _s18MenuOpen=apMenuOpen;
 apMenuOpen=function(btn,i,kind){const g=kind==="hook"&&btn.querySelector&&btn.querySelector("i.axde"); return _s18MenuOpen(g||btn,i,kind)};   /* the menu opens at the 18px icon, not the 32px button */
 
@@ -13148,11 +13198,11 @@ acSelOpen=function(box,opts){const b=box.getBoundingClientRect(); _s18SelOpen(bo
  if(ov){m.style.cssText="position:fixed;left:"+Math.round(b.left)+"px;top:"+Math.round((er2?er2.getBoundingClientRect().bottom:b.bottom)+2)+"px;width:"+Math.round(b.width)+"px;margin:0;z-index:1300"; ov.appendChild(m)}
  if(acMulti()){const ct=m.querySelector(".axi1"), its=[...m.querySelectorAll("[data-acopt]")]; if(ct&&its.length>6){ct.style.setProperty("max-height","none","important"); const a=its[5].getBoundingClientRect(), t=ct.getBoundingClientRect(); ct.style.setProperty("max-height",Math.round(a.top-t.top+a.height/2)+"px","important")}}};
 const _s18SelItems=acSelItems;
-acSelItems=function(opts){if(!acMulti()) return _s18SelItems(opts); const all=AC.reach==="all", on=id=>all||(Array.isArray(AC.reach)&&AC.reach.indexOf(id)>-1), cb=c=>`<input type="checkbox" class="ac-cb" tabindex="-1" aria-hidden="true"${c?" checked":""}>`;
- return `<li class="axi4 ac-mo ac-mo--all" role="option" aria-selected="${all}" tabindex="0" data-acopt="all">${cb(all)}<span class="ac-mt"><span class="axx">All workspaces</span><span class="ac-ms">Includes workspaces added later</span></span></li>`
+acSelItems=function(opts){if(!acMulti()) return _s18SelItems(opts); const all=AC.reach==="all"&&!acScope()/* vB P2 fix8-admin-keys */, on=id=>all||(Array.isArray(AC.reach)&&AC.reach.indexOf(id)>-1), cb=c=>`<input type="checkbox" class="ac-cb" tabindex="-1" aria-hidden="true"${c?" checked":""}>`;
+ return (acScope()?"":`<li class="axi4 ac-mo ac-mo--all" role="option" aria-selected="${all}" tabindex="0" data-acopt="all">${cb(all)}<span class="ac-mt"><span class="axx">All workspaces</span><span class="ac-ms">Includes workspaces added later</span></span></li>`)
   +opts.map(w=>`<li class="axi4 ac-mo${all?" is-incl":""}" role="option" aria-selected="${on(w.id)}" tabindex="0" data-acopt="${w.id}">${cb(on(w.id))}<span class="axx">${acAmp(w.name)}</span></li>`).join("")};   /* vB P2 fix2-s18b */
 const _s18SelPick=acSelPick;
-acSelPick=function(id){if(rvOnDetail()) s18Dirty();
+acSelPick=function(id){if(id==="all"&&acScope()) return;/* vB P2 fix8-admin-keys */ if(rvOnDetail()) s18Dirty();
  if(acMulti()&&AC.reach==="all"&&id!=="all"){AC.reach=[id]; AC.selErr=false; acSelPaint(); const box=document.querySelector("[data-acsel]"); if(box){acSelOpen(box,AC.selOpts||acSelOpts()); const f=document.querySelector(`#acSelDd [data-acopt="${id}"]`); if(f) f.focus({preventScroll:true})} return}   /* ticking one workspace switches All off, visibly */
  return _s18SelPick(id)};
 /* Generate URL comes after the Workspaces it depends on */
@@ -13334,7 +13384,7 @@ const ptlAvail=()=>!asClient&&ctx==="agency"&&canAddWs()&&ptlLeft().length>0;   
 const ptlShow=()=>ptlAvail()&&!PTL.hide;   /* Account Owners only, as Add a workspace (vE E174) */
 function ptlSeedOn(n42){if(PTL.on) return; PTL.on=true; if(n42) ptlMore()}
 function ptlBanner(){if(!ptlShow()) return ""; const n=ptlLeft().length;
- return `<div class="msg dn-req ptl-ban" role="status"><span class="dn-req-t"><strong>${n} Agency Portal account${n===1?"":"s"}</strong> can become ${n===1?"a workspace":"workspaces"}.</span><button type="button" class="shd-button shd-button--secondary dn-req-go" data-ptlopen>${n===1?"Bring in account":"Bring in accounts"}</button><button type="button" class="ubtn ptl-x" data-ptlhide aria-label="Close"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg></button></div>`}
+ return `<div class="msg dn-req ptl-ban" role="status"><span class="dn-req-t"><strong>${f(n)} Agency Portal account${n===1?"":"s"}</strong> can become ${n===1?"a workspace":"workspaces"}.</span><button type="button" class="shd-button shd-button--secondary dn-req-go" data-ptlopen>${n===1?"Bring in account":"Bring in accounts"}</button><button type="button" class="ubtn ptl-x" data-ptlhide aria-label="Close"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg></button></div>`}
 function ptlOpen(){const L=ptlLeft(); if(!L.length) return; PTL.pick={}; PTL.q="";   /* each review starts from the default ticks */ modal={kind:"cnxportal"}; renderModal()}
 const ptlTeamFaces=a=>{const T=ppTeam(), on=r=>T.filter(t=>t.role===r&&a.team.indexOf(t.k)>-1), l=on("Member").concat(on("Admin"),T.filter(t=>t.role==="Owner")).map(t=>({ini:t.initials,disabled:t.disabled}));   /* the Workspaces list's own Your team cell: initials, Account Owners included */
  return l.length?'<span class="wsp-grp">'+wsFaces(l,AGENCY.colour).replace(/ data-pnopen="[^"]*" role="button" tabindex="0" aria-label="Open ([^"]*)"/g,' aria-label="$1"')+'</span>':'<span class="cs">–</span>'};   /* vB P2 fix2-s20 */
@@ -13342,12 +13392,12 @@ const ptlVis=()=>{const q=(PTL.q||"").trim().toLowerCase(), L=ptlLeft(); return 
 function ptlModalHTML(){if(!modal||modal.kind!=="cnxportal") return "";
  const L=ptlLeft(), T=ptlTicked(), V=ptlVis(), TV=V.filter(ptlOn), all=V.length>0&&TV.length===V.length, some=TV.length>0&&!all, idle=V.filter(a=>!ptlBusy(a)).length;
  let divided=false;
- const rows=(V.length?V.map(a=>{const on=ptlOn(a), dv=!ptlBusy(a)&&!divided?(divided=true,`<tr class="ptl-div"><td colspan="5">Nothing sent in 30 days (${idle})</td></tr>`):"";
+ const rows=(V.length?V.map(a=>{const on=ptlOn(a), dv=!ptlBusy(a)&&!divided?(divided=true,`<tr class="ptl-div"><td colspan="5">Nothing sent in 30 days (${f(idle)})</td></tr>`):"";
   return dv+`<tr><td class="ptl-ck"><input type="checkbox" class="ptl-cb" id="ptlcb-${a.id}" data-ptlpick="${a.id}"${on?" checked":""}></td>
    <td><label class="ptl-acc" for="ptlcb-${a.id}">${av(a,32)}<span class="ptl-nm"><span class="ptl-n">${a.name}</span><span class="ptl-e">${a.email}</span></span></label></td>
-   <td data-nofocus>${ptlTeamFaces(a)}</td><td class="ar tnum">${a.users.length}</td><td class="ar tnum">${f(ptlActive(a))}</td></tr>`}).join(""):`<tr class="ptl-none"><td colspan="5">No accounts match.</td></tr>`);
- const n=T.length, go=n?`Bring in ${n} account${n===1?"":"s"}`:L.length===1?"Bring in account":"Bring in accounts";
- return card(L.length===1?"Bring in Agency Portal account":`Bring in Agency Portal accounts (${L.length})`,`${L.length>20?`<div class="ptl-sq"><div class="search">${srchI}<input type="text" id="ptlQ" placeholder="Search accounts" aria-label="Search accounts" autocomplete="off" value="${String(PTL.q||"").replace(/&/g,"&amp;").replace(/"/g,"&quot;")}"></div></div>`:""}<div class="ptl-tw"><table class="ptl-t">
+   <td data-nofocus>${ptlTeamFaces(a)}</td><td class="ar tnum">${f(a.users.length)}</td><td class="ar tnum">${f(ptlActive(a))}</td></tr>`}).join(""):`<tr class="ptl-none"><td colspan="5">No accounts match.</td></tr>`);
+ const n=T.length, go=n?`Bring in ${f(n)} account${n===1?"":"s"}`:L.length===1?"Bring in account":"Bring in accounts";
+ return card(L.length===1?"Bring in Agency Portal account":`Bring in Agency Portal accounts (${f(L.length)})`,`${L.length>20?`<div class="ptl-sq"><div class="search">${srchI}<input type="text" id="ptlQ" placeholder="Search accounts" aria-label="Search accounts" autocomplete="off" value="${String(PTL.q||"").replace(/&/g,"&amp;").replace(/"/g,"&quot;")}"></div></div>`:""}<div class="ptl-tw"><table class="ptl-t">
    <thead><tr><th class="ptl-ck"><input type="checkbox" class="ptl-cb" data-ptlall aria-label="Select all"${V.length?"":" disabled"}${all?" checked":""}${some?' data-mixed="1"':""}></th><th>Account</th><th>Your team</th><th class="ar">Client users</th><th class="ar">Active sequences</th></tr></thead>
    <tbody>${rows}</tbody></table></div>`,
   `<p class="ptl-say" id="ptlSay">${L.length===1?"The account becomes a workspace and keeps its limits. Its client users sign in as before, as Viewers. This can\u2019t be undone.":"Ticked accounts become workspaces and keep their limits. Their client users sign in as before, as Viewers. This can\u2019t be undone."/* vB P2 fix3-L4 : E028, E089 */}</p><button class="shd-button shd-button--tertiary" data-mclose>Cancel</button><button class="shd-button shd-button--primary" data-ptlgo aria-describedby="ptlSay"${!n?" disabled":""}>${go}</button>`,"ptl-m"+(L.length>20?" ptl-m--s":""))}
@@ -13479,7 +13529,7 @@ function p2sPage(scope,c){
  /* one stem in every state, the count is every workspace on the account, disabled ones included (they take the value too), as the Workspaces card counts them */
  /* vB P2 review-mail-settings: no count on the line (an Account Admin's Workspaces card counts fewer workspaces; the confirm still names the count). Inside a workspace the line names its subject, the locked rows, because most rows there are not locked. An Account Admin reads who sets them, the same words at both levels */
  P2S.tip="Locked"; const ownerNm=PEOPLE.owner.name+", Account Owner", other="Other settings are inside each workspace.";
- const exN=p2sEx(), scp=exN.length?"Set for "+p2sNc()+" of "+N+" workspaces. "+exN.join(" and ")+(exN.length>1?" set their own":" sets its own")+" Lead Finder and Prospects settings.":"Set for all workspaces.";   /* vB P2 fix2-s19 */
+ const exN=p2sEx(), scp=exN.length?"Set for "+f(p2sNc())+" of "+f(N)+" workspaces. "+exN.join(" and ")+(exN.length>1?" set their own":" sets its own")+" Lead Finder and Prospects settings.":"Set for all workspaces.";   /* vB P2 fix2-s19 */
  P2S.nolock=acc&&!own;
  const note=acc&&own?`<div class="p2s-note" data-p2snote>${scp} ${other}</div>`
   :acc?`<div class="p2s-note" data-p2snote>${P2S_I.lock}<span>${scp.replace("workspaces.","workspaces by "+ownerNm+".")} ${other}</span></div>`
@@ -13522,9 +13572,9 @@ const p2sOk=()=>!isNormal()&&ME()&&(ME().role==="Owner"||ME().role==="Admin");  
 const p2sCtxWs=()=>ctx!=="agency"&&byId[ctx]?byId[ctx]:null;
 function p2sToast(m){apToast(m)}
 function p2sSet(fn,msg,log){fn(); render(); p2sToast(msg||"Admin settings updated successfully"); if(log) logAct(null,log)}
-const p2sAll=t=>`${t} for all ${p2sN()} workspaces`;
+const p2sAll=t=>p2sN()===1?`${t} for your workspace`:`${t} for all ${f(p2sN())} workspaces`;/* vB P2 fix8-copy : G5-16, G5-18 */
 const p2sYes=on=>`Turn ${on?"on":"off"}`;   /* vB P2 r7-agency: row 8, was production's "Yes"; 4 Dec: the title already names the count, so the button says only the action */
-function p2sAct(a){const [k,x,y]=a.split("|"), cxc=ctx!=="agency"&&k!=="go"&&/^(lf|verify|reveal|smart)$/.test(x)&&p2sCx(byId[ctx])?byId[ctx]:null, A=p2sV(cxc), acc=ctx==="agency"||!!cxc, LW=cxc?"in "+cxc.name:p2sEx().length?"for "+p2sNc()+" workspaces":"for all workspaces", EXN=cxc?[]:p2sEx(), WH=cxc?" in this workspace":EXN.length?" in "+p2sNc()+"\u00a0workspaces":" in all\u00a0"+p2sNc()+"\u00a0workspaces",/* vB P2 r3-coord E128: "all 10 workspaces" never splits */ EXB=EXN.length?[p2sExLine(EXN)]:[];   /* vB P2 fix-s19 */   /* vB P2 fix2-s19 */
+function p2sAct(a){const [k,x,y]=a.split("|"), cxc=ctx!=="agency"&&k!=="go"&&/^(lf|verify|reveal|smart)$/.test(x)&&p2sCx(byId[ctx])?byId[ctx]:null, A=p2sV(cxc), acc=ctx==="agency"||!!cxc, LW=cxc?"in "+cxc.name:p2sEx().length?"for "+f(p2sNc())+(p2sNc()===1?" workspace":" workspaces"):"for all workspaces", EXN=cxc?[]:p2sEx(), WH=cxc?" in this workspace":EXN.length?" in "+f(p2sNc())+(p2sNc()===1?"\u00a0workspace":"\u00a0workspaces"):p2sN()===1?" in your workspace":" in all\u00a0"+f(p2sNc())+"\u00a0workspaces",/* vB P2 r3-coord E128: "all 10 workspaces" never splits */ EXB=EXN.length?[p2sExLine(EXN)]:[];   /* vB P2 fix-s19 */   /* vB P2 fix2-s19 */
  if(k==="go"){ctx="agency"; asClient=false; inMod=null; openSeq=null; openProspect=null; openReply=null; view={name:"acset"}; render(); return}
  if(k==="sso"){p2sConfirm({title:"SSO Setup Link",noIcon:true,noClose:true,cancel:"Close",yes:"Copy",body:["Make sure you copy this link to configure your SAML settings, as it\u2019s valid for one time use only.",'<span class="p2s-cf-copy">https://my.saleshandy.com/sso/setup/7Qm2xK9-4f1c</span>'],go:()=>p2sToast("Setup Link Copied to clipboard")}); return}   /* vB P2 fix2-s19 */
  if(acc){ if(!cxc&&!p2sOwner()) return;
@@ -13653,7 +13703,7 @@ let EA_NM=null;
 function eaRoleName(a){if(!EA_NM){EA_NM={}; let k=0; Object.keys(byId).forEach(id=>(byId[id].mailboxes||[]).forEach(m=>{const l=eaWords(m[0]); if(l.length===1&&EA_ROLE.test(l[0])&&!(m[0] in EA_NM)) EA_NM[m[0]]=EA_PEOPLE[k++%EA_PEOPLE.length]}))}
  return EA_NM[a]||EA_PEOPLE[Math.floor(rng("eaname:"+a)()*EA_PEOPLE.length)]}
 const eaName=a=>{const l=eaWords(a), nm=l.map(w=>w[0].toUpperCase()+w.slice(1)).join(" ")||a; return l.length===1&&EA_ROLE.test(l[0])?eaRoleName(a):nm};   /* production's sender name is a person's; the address keeps the role word */
-const eaInit=n=>initials(n||"").slice(0,2).toUpperCase();
+const eaInit=n=>initials(n||"")/* vB P2 fix8-avatar : no slice, it cut the ZWNJ pair */;
 /* one row per email account in every workspace the viewer reaches, own first, then by name (acWsList, as Analytics) */
 /* vB P2 fix2-s14: production's ScoreBadge (score-badge.tsx:14-40): rounded-up number, no %, red below 60, amber 60 to 89, green from 90 */
 function eaScorePill(n){const v=Math.ceil(n), t=v<60?"poor":v<90?"average":"excellent"; return `<div class="wsx-hp ${t}"><span>${v}</span></div>`}
@@ -13755,8 +13805,8 @@ function eaTd(c,x){const k=c[0];
  case "sel": return `<td class="ea-c-sel"><label class="ea-cb"><input type="checkbox" data-easel="${eaEsc(x.k)}" ${EA.sel[x.k]?"checked":""} aria-label="Select ${eaEsc(x.a)}"><span></span></label></td>`;
  case "status": {const on=x.st==="on", tip=on?"Pause":x.st==="pause"?"Activate":"Connect";
   return `<td class="ea-c-status"><span class="ea-tip ea-tip--b"${x.st==="prog"?"":!eaMayConn(x)?` data-tip="Added by ${eaEsc(x.by)}"`/* vB P2 fix3-L4 : E047 */:` data-tip="${tip}"`/* vB P2 fix2-s21: a switch this person cannot use offers no action on hover */}><button type="button" class="ea-sw${on?" is-on":""}" role="switch" aria-checked="${on}" aria-label="${tip} ${eaEsc(x.a)}" data-easw="${eaEsc(x.k)}"${x.st==="prog"||!eaMayConn(x)?" disabled":""}><span></span></button></span></td>`}
- case "name": {const em=`<p class="ea-em" role="button" tabindex="0" data-eaopen="${eaEsc(x.k)}">${eaEsc(x.a)}</p>`;
-  return `<td class="ea-c-name"><div class="ea-sn"><div class="ea-sni"><h1 class="ea-fn" role="button" tabindex="0" data-eaopen="${eaEsc(x.k)}">${eaEsc(x.name)}</h1>${x.esp==="ms"?EA_MS:EA_G}${x.def?'<span class="ea-def">Default</span>':""}</div>
+ case "name": {const em=`<p class="ea-em" data-uwcut role="button" tabindex="0" data-eaopen="${eaEsc(x.k)}">${eaEsc(x.a)}</p>`;
+  return `<td class="ea-c-name"><div class="ea-sn"><div class="ea-sni"><h1 class="ea-fn" data-uwcut role="button" tabindex="0" data-eaopen="${eaEsc(x.k)}">${eaEsc(x.name)}</h1>${x.esp==="ms"?EA_MS:EA_G}${x.def?'<span class="ea-def">Default</span>':""}</div>
    <div class="ea-sni">${x.st==="on"?em+eaTip(EA_OK,"Connected"):x.st==="pause"?em:x.st==="prog"?eaTip(EA_PROG,"Connection In Progress")+em:eaTip(EA_BAD,"Disconnected")+em}</div></div></td>`}
  case "ws": {const n=String(x.w.name).replace(/ \(Your workspace\)$/,""), cutN=n.length>26;   /* vB P2 ea-production */   /* getClientName(cell, 23): longer than 26 characters shows 23 and "..." */
   return `<td class="ea-c-ws">${cutN?eaTip(`<span class="ea-wsn">${eaEsc(n.slice(0,23))}...</span>`,eaEsc(n)):`<span class="ea-wsn">${eaEsc(n)}</span>`}</td>`}
@@ -13771,7 +13821,7 @@ function eaTd(c,x){const k=c[0];
  case "spf": case "dkim": case "dmarc": case "ptr": case "mx": case "cd": {const v=x.dns[k==="cd"?"cd":k]; return `<td class="ea-c-${k}"><span class="ea-ck">${v?EA_I.check:EA_I.cross}</span></td>`}
  case "dbl": case "ibl": return `<td class="ea-c-${k}"><span class="ea-bl">0</span></td>`;
  case "tags": return `<td class="ea-c-tags">-</td>`;
- case "sent": return `<td class="ea-c-sent"><div class="ea-es" title="Daily sending limit: ${x.lim}&#10;Used today: ${x.sent}&#10;Remaining: ${x.lim-x.sent}"><span class="ea-bar${eaPct(x)>80?" is-hi":""}"><i style="width:${Math.max(0,Math.min(100,eaPct(x))).toFixed(2)}%"></i></span><p><span>${x.sent}</span>/${x.lim}</p></div></td>`;
+ case "sent": return `<td class="ea-c-sent"><div class="ea-es" title="Daily sending limit: ${x.lim}&#10;Used today: ${x.sent}&#10;Remaining: ${x.lim-x.sent}"><span class="ea-bar${eaPct(x)>80?" is-hi":""}"><i style="width:${Math.max(0,Math.min(100,eaPct(x))).toFixed(2)}%"></i></span><p><span>${f(x.sent)}</span>/${f(x.lim)}</p></div></td>`;
  case "irsent": return `<td class="ea-c-irsent"><div class="ea-es"><span class="ea-bar ea-bar--ir"><i style="width:100%"></i></span><p><span>0</span>/0</p></div></td>`;
  case "by": return `<td class="ea-c-by"><span class="ea-av" title="${eaEsc(x.by)}">${eaEsc(eaInit(x.by))}</span></td>`;
  case "act": return !eaFull()&&!eaMayConn(x)?'<td class="ea-c-act"></td>':`<td class="ea-c-act"><button type="button" class="ea-kb" aria-haspopup="true" aria-expanded="${EA.menu===x.k}" aria-label="Actions for ${eaEsc(x.a)}" data-eamenu="${eaEsc(x.k)}">${EA_I.dots}</button></td>`;
@@ -14033,7 +14083,8 @@ function wqUseText(c,y,still){const R=RES[y.k], cp=c&&c.cnOwn&&R.rows[c.id]?R.ro
  if(y.out&&y.k==="ai") return `All ${f(cp)} ${dnRes(y.k)} used, so AI writing stopped ${wqDay1(c)}.`;   /* vB P2 fix2-s02 */
  if(y.out) return R.kind==="level"?`${dashUseNm(y.k)} at the limit.`:`All ${f(cp)} ${dnRes(y.k)} used${{verification:", so verification stopped "+wqDay1(c)}[y.k]||""}.`;   /* vB P2 fix-s01 : dash-results 8 */
  return dashUseWord(y,still).replace(/ in 1 day$/," tomorrow")+"."}   /* vB P2 fix-s02 */
-const wqDay1=c=>dnLast(c).replace(/ at .*$/,"")/* vB P2 fix3-O3 : E161, the day only */;
+const wqDay1=c=>{/* vB P2 fix8-copy : today, yesterday or the date, never "on 12 minutes ago" */ const l=String(hm(c).last||"today").toLowerCase(), m=/^(\d+)\s*(minute|min|hour|day|week|month)s?( ago)?$/.exec(l);
+ if(!m) return dnLast(c).replace(/ at .*$/,"")/* vB P2 fix3-O3 : E161, the day only */; if(m[2]==="minute"||m[2]==="min"||m[2]==="hour") return "today"; const n=+m[1]*(m[2]==="week"?7:m[2]==="month"?30:1); if(n<=1) return "yesterday"; const x=new Date(2026,8,9-n); return "on "+x.getDate()+" "+["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"][x.getMonth()]+(x.getFullYear()!==2026?" "+x.getFullYear():"")};
 const wqAgo=d=>{const n=CYCLE.day-parseInt(d,10); return n<=0?"today":n===1?"yesterday":n+" days ago"};
 function wqOwnAsk(short){const o=Object.values(PEOPLE).filter(p=>p.role==="Owner"&&!p.disabled&&!p.invited).map(p=>p.name), fn=o.map(n=>n.split(" ")[0]), nm=short&&new Set(fn).size===fn.length?fn:o/* vB P2 fix3-O3 : E057, first names keep the row on one line */; return o.length?`Ask ${nm.length>1?nm.join(" or "):nm[0]} to update the card.`/* vB P2 fix2-s02 */:"Ask an Account Owner to update the card."}
 const wqBellUnread=()=>{try{return bellItems().filter(bellUnread).length>0}catch(e){return false}}
@@ -14041,10 +14092,11 @@ function wqItems(){if(asClient) return []; const out=[], add=o=>out.push(o);
  /* payment failed: the banner's sentence. D5: an Account Admin gets the row too, with who can fix it where the button would be */
  if(grace()) add(Object.assign({t:0,ws:null,acct:"Your plan",txt:`Payment failed on ${GRACE.failedOn}, so sending is paused in ${cnxpEvery()}. Update the card by ${GRACE.by} or the account is locked.`},canI("billing")?{btn:"Update Card",go:"pay"}:{note:wqOwnAsk(1)/* vB P2 fix3-O3 */}));   /* vB P2 fix-s02 */   /* vB P2 wq-d1d5 */   /* vB P2 review2-admin-home : the banner's sentence and button name */
  /* a connected client's own plan ended: the record banner's line. D4: gone once the client has been asked, back after WQ_ASK_DAYS days */
- if(canI("limits")) myClients().filter(c=>c.cnOwn&&c.cnOwn.lapsed).forEach(c=>{const d=CNXP.ren[c.id], fix=c.cnOwn.lapsed.why==="failed"?"update payment":"renew", base=`Client's ${cnxpWhy(c)} ${wqOn(c.cnOwn.lapsed.on)}, so sending continues on your limits.`;/* vB P2 fix2-s10 */   /* vB P2 fix-s02 */
-  if(!cnxpAsked(c)) add({t:1,ws:c,txt:base+(d?` You asked them to ${fix} ${wqOn(d)}.`:""),btn:d?"Ask again":cnxpAskBtn(c),go:"renew|"+c.id})});   /* vB P2 fix4-B */   /* vB P2 fix-s10 : one subject, and the button names the fix */   /* vB P2 r7-agency: row 29, the button sends the ask (Undo in the toast); change 5, since when */
+ if(canI("limits")) myClients().filter(c=>c.cnOwn&&c.cnOwn.lapsed).forEach(c=>{const d=CNXP.ren[c.id], fix=c.cnOwn.lapsed.why==="failed"?"update payment":"renew", base=`Client's ${cnxpWhy(c)} ${wqOn(c.cnOwn.lapsed.on)}, ${cnxpSendTxt(c)}`;/* vB P2 fix8-planend *//* vB P2 fix2-s10 */   /* vB P2 fix-s02 */
+  if(cnxpStopped(c)&&cnxpZero(c)&&!grace()) add({t:0,whole:1,ws:c,txt:base+(d?` You asked them to ${fix} ${wqOn(d)}.`:""),btn:"Change limits",aria:"change Monthly Emails sent limit",go:"lim|sends|"+c.id});/* vB P2 fix8-planend : G2-67, no email limit, so a stop the agency can fix; stays listed once asked */
+  else if(!cnxpAsked(c)) add({t:cnxpStopped(c)?0:1/* vB P2 fix8-planend : stopped rows sit under Stopped or paused */,ws:c,txt:base+(d?` You asked them to ${fix} ${wqOn(d)}.`:""),btn:d?"Ask again":cnxpAskBtn(c),go:"renew|"+c.id})});   /* vB P2 fix4-B */   /* vB P2 fix-s10 : one subject, and the button names the fix */   /* vB P2 r7-agency: row 29, the button sends the ask (Undo in the toast); change 5, since when */
  /* D3: a workspace with no limits yet sends nothing (limGate); the button opens its Limits tab with the Set limits editor (dnGo sl) */
- if(canI("limits")) myClients().filter(c=>wqLive(c)&&limGate(c)).forEach(c=>add({t:0,whole:1/* vB P2 fix-s10 */,ws:c,txt:c.created?`Added on ${String(c.created).replace(/,\s*\d{4}$/,"").replace(/^0/,"")} with no limits, so nothing sends.`:"No limits yet, so nothing sends.",btn:"Set limits",go:"sl|"+c.id}));   /* vB P2 wq-d1d5 */
+ if(canI("limits")) myClients().filter(c=>wqLive(c)&&limGate(c)).forEach(c=>add({t:0,whole:1/* vB P2 fix-s10 */,ws:c,txt:c.created?`Added on ${String(c.created).replace(/,\s*2026$/,"").replace(/,\s*(\d{4})$/," $1").replace(/^0/,"")} with no limits, so nothing sends.`:"No limits yet, so nothing sends.",btn:"Set limits",go:"sl|"+c.id}));   /* vB P2 wq-d1d5 */
  /* limits: used up (red) or runs out within USE_SOON days at this pace (amber). vB P2 review2-admin-home: 86%+ used alone (usageNeed's near) is not an item.
     Only emails and Lead Finder Credits have a pace; AI, dialer and placement-test balances do not renew, so every one of them passes 86% and
     sits there until it is used up or topped up. In the busy demo that was 4 of 16 rows, none with a date. */
@@ -14080,8 +14132,9 @@ function wqPage(){const Q=wqItems();
  if(!Q.length) return `<div class="wrap wq-wrap"><div class="card wq-card wq-empty"><svg width="96" height="80" viewBox="0 0 96 80" fill="none" aria-hidden="true"><rect x="16" y="12" width="64" height="56" rx="6" fill="#F3F4F6" stroke="#D1D5DB" stroke-width="2"/><rect x="28" y="26" width="8" height="8" rx="2" fill="#fff" stroke="#9CA3AF" stroke-width="2"/><path d="m29.5 30 2 2 3-3.5" stroke="#9CA3AF" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"/><path d="M42 30h26" stroke="#D1D5DB" stroke-width="2" stroke-linecap="round"/><rect x="28" y="42" width="8" height="8" rx="2" fill="#fff" stroke="#9CA3AF" stroke-width="2"/><path d="m29.5 46 2 2 3-3.5" stroke="#9CA3AF" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"/><path d="M42 46h20" stroke="#D1D5DB" stroke-width="2" stroke-linecap="round"/></svg><h2>${ME().ws?"Nothing has stopped in your workspaces":"Nothing has stopped"}, and nothing is waiting on you.</h2></div></div>`;   /* vB P2 wq-d1d5 */
  const row=x=>`<tr class="wq-r" data-wqt="${x.t}"><td class="wq-c1">${wqWs(x)}</td>${wqBtn(x)?`<td class="wq-c2">${x.txt}</td><td class="wq-ca">${wqBtn(x)}</td>`:`<td class="wq-c2" colspan="2">${x.txt}</td>`}</tr>`;
  /* option B of three compared (shots/option-a|b|c.png): one table, grouped by what it costs to wait, colour on the group name only */
- const body=WQ_GRP.map((g,t)=>{const L=Q.filter(x=>x.t===t); return L.length?`<tbody><tr class="wq-lab"><th scope="rowgroup" colspan="3"><span class="wq-labt ${g[1]}">${g[0]}</span></th></tr>`/* vB P2 fix5-wqn : Hitesh 5 Dec, no group counts on the Work queue page */+L.map(row).join("")+"</tbody>":""}).join("");   /* vB P2 fix2-s02 */
- return `<div class="wrap wq-wrap"><div class="card wq-card"><table class="wq-t"><thead><tr><th scope="col">Workspace</th><th scope="col">What needs you</th><th scope="col" class="wq-ca">Actions</th></tr></thead>${body}</table></div></div>`}
+ const g8=fx8Page("wq",Q.length,null), Qp=Q.slice(g8.from,g8.to);   /* vB P2 fix8-pagers : G1-26 */
+ const body=WQ_GRP.map((g,t)=>{const L=Qp.filter(x=>x.t===t); return L.length?`<tbody><tr class="wq-lab"><th scope="rowgroup" colspan="3"><span class="wq-labt ${g[1]}">${g[0]}</span>${Q.length>RA_SIZES[0]?`<span class="wq-n">${f(Q.filter(x=>x.t===t).length)}</span>`:""}</th></tr>`/* vB P2 fix5-wqn : Hitesh 5 Dec, no group counts on the Work queue page */+L.map(row).join("")+"</tbody>":""}).join("");   /* vB P2 fix2-s02 */
+ return `<div class="wrap wq-wrap"><div class="card wq-card"><table class="wq-t"><thead><tr><th scope="col">Workspace</th><th scope="col">What needs you</th><th scope="col" class="wq-ca">Actions</th></tr></thead>${body}</table></div>${fx8Bar("wq",Q.length,g8)}</div>`}
 /* review states: #demo=busy&guide=off&connect=<state> */
 const WQ_STATES=[["wq","Work queue: as the Account Owner"],["wq-all","Work queue: every item type"],["wq-pay","Work queue: payment failed"],["wq-admin","Work queue: as an Account Admin"],["wq-pay-admin","Work queue: payment failed, as an Account Admin"],["wq-new","Work queue: a workspace with no limits yet"],["wq-asked","Work queue: client asked to renew today"],["wq-asked-1","Work queue: client asked to renew 1 day ago"],["wq-asked-3","Work queue: client asked to renew 3 days ago"],["wq-bell","Work queue: Notifications"],["wq-empty","Work queue: nothing to act on"],["wq-member","Work queue: an Account Member has no Admin Panel"]];
 function wqSeedAll(){if(typeof ptlSeedOn==="function") ptlSeedOn(false);
@@ -14200,7 +14253,7 @@ let ACT=null, ACT_ON=false, ACT_SEQ=0;
 function actAdd(e){e.id="act"+(++ACT_SEQ); if(e.ws&&byId[e.ws]) e.wn=byId[e.ws].name; return e}
 /* a real action writes its entry at once: key, workspace id (null for the account), values, actor (the signed-in person unless given) */
 const ACT_T0=Date.now(), actNow=()=>new Date(2026,8,CYCLE.day,18,0,0,0).getTime()+(Date.now()-ACT_T0);   /* vB P2 r3-activity; r5 clock pin: 6 pm on the demo day plus time since load, so seeds never cross midnight */
-function actLog(k,ws,a,by){if(!ACT_ON) return; actAll().unshift(actAdd({t:actNow(),k,ws:ws||null,a:a||{},by:by===undefined?ME().name:by}))}
+function actLog(k,ws,a,by){if(!ACT_ON) return; if(ACT_HOLD){const t0=actNow(); ACT_HOLD.items.push(()=>{actLog(k,ws,a,by); const e=actAll()[0]; if(e) e.t=t0}); return}/* vB P2 fix8-removal : stamped with the click */ actAll().unshift(actAdd({t:actNow(),k,ws:ws||null,a:a||{},by:by===undefined?ME().name:by}))}
 /* demo history: about forty changes over the last four weeks, in vB's own people, workspaces and numbers (the limits end on today's
    limits, the invites match who is waiting on Users, the three account keys and webhooks are the ones on API & Webhooks) */
 function actSeed(){const now=actNow(), ago=h=>now-h*36e5, at=(d,hm)=>{const x=new Date(now-d*864e5), p=hm.split(":"); x.setHours(+p[0],+p[1],0,0); return x.getTime()};
@@ -14530,8 +14583,8 @@ const wqpRing=t=>`<svg class="wqp-ring" viewBox="0 0 20 20" aria-hidden="true"><
 function wqpPanel(){if(!wqpOn()) return ""; const full=wqpList(), all=full.slice(0,WQP_MAX)/* vB P2 r7-agency */;   /* vB P2 ws-table-ve2: the link carries no count */
  /* vB P2 review2-admin-home : the row leads with the workspace name, the one bold line */
  const li=(x,i)=>{/* vB P2 r7-agency: row 27, the group name leads its rows, in the page's words and colours, and replaces the ring (wqpRing), which said the same in red on every row */ const who=x.ws?wqNm(x.ws):x.acct, btn=x.acct?"":wqBtn(x).replace("shd-button shd-button--secondary shd-button--sm wq-go","linkbtn wqp-go").replace('class="wq-note"','class="wqp-note"')/* vB P2 wq-d1d5 */;
-  return `${i&&all[i-1].t===x.t?"":`<li class="wqp-g"><span class="wq-labt ${WQ_GRP[x.t][1]}">${WQ_GRP[x.t][0]}</span><span class="wq-n">${full.filter(y=>y.t===x.t).length}</span></li>`}<li class="wqp-i" data-wqpt="${x.t}"><div class="wqp-b"><span class="wqp-m">${who}</span><span class="wqp-x">${x.acct/* vB P2 fix3-O3 : E056 */?"Payment failed, so sending is paused. Update the card by "+GRACE.by+" or the account is locked."/* vB P2 fix4-B */:x.txt}</span>${btn}</div></li>`};
- return `<aside class="card wqp" aria-labelledby="wqpT"><div class="wqp-h"><h2 class="wqp-t" id="wqpT">Work queue</h2><button type="button" class="linkbtn wqp-all" data-wqpall>See all</button></div><ul class="wqp-l">${all.map(li).join("")}</ul>${full.length>all.length?`<div class="wqp-f"><button type="button" class="linkbtn wqp-more" data-wqpall>${full.length-all.length} more in Work queue</button></div>`:""}</aside>`}/* vB P2 fix3-O3 : E018 */   /* vB P2 fix-s01 : dash-pay 5 */
+  return `${i&&all[i-1].t===x.t?"":`<li class="wqp-g"><span class="wq-labt ${WQ_GRP[x.t][1]}">${WQ_GRP[x.t][0]}</span><span class="wq-n">${f(full.filter(y=>y.t===x.t).length)}</span></li>`}<li class="wqp-i" data-wqpt="${x.t}"><div class="wqp-b"><span class="wqp-m">${who}</span><span class="wqp-x">${x.acct/* vB P2 fix3-O3 : E056 */?"Payment failed, so sending is paused. Update the card by "+GRACE.by+" or the account is locked."/* vB P2 fix4-B */:x.txt}</span>${btn}</div></li>`};
+ return `<aside class="card wqp" aria-labelledby="wqpT"><div class="wqp-h"><h2 class="wqp-t" id="wqpT">Work queue</h2><button type="button" class="linkbtn wqp-all" data-wqpall>See all</button></div><ul class="wqp-l">${all.map(li).join("")}</ul>${full.length>all.length?`<div class="wqp-f"><button type="button" class="linkbtn wqp-more" data-wqpall>${f(full.length-all.length)} more in Work queue</button></div>`:""}</aside>`}/* vB P2 fix3-O3 : E018 */   /* vB P2 fix-s01 : dash-pay 5 */
 document.addEventListener("click",e=>{const b=e.target.closest&&e.target.closest("[data-wqpall]"); if(!b) return; e.preventDefault(); ctx="agency"; asClient=false; inMod=null; openSeq=null; openProspect=null; openReply=null; view={name:"queue"}; render()});
 /* ═══ end vB P2 wq-panel ═══ */
 function vSettings(){
@@ -14695,6 +14748,7 @@ function receipt(scope,text,undo,what,short,freed){
  /* vE E070: an Undo that would push Available below 0 (someone changed limits since) is refused, in the neutral toast */
  const undo0=undo; if(undo0) undo=()=>{const snap=[]; RK.forEach(k=>Object.keys(RES[k].rows).forEach(id=>snap.push([RES[k].rows[id],RES[k].rows[id].cap]))); undo0();
   if(RK.some(k=>rawFree(k)<0)||snap.some(([r,c])=>r.cap<r.used&&r.cap<c)){snap.forEach(([r,c])=>{r.cap=c});   /* vE E168: an Undo never lowers a limit under its use */ receipt("ul","Can't undo: limits changed since.",null,"undo refused"); RECEIPT.variant="neutral"}};
+ if(ACT_HOLD&&undo){const hq=ACT_HOLD,u1=undo; hq.rc=true; undo=()=>{hq.dropped=true; u1()}}/* vB P2 fix8-removal : an Undo leaves no Activity lines */
  RECEIPT={scope,text,short:short||text,undo,entry,side:!!asClient};   /* change 292: which side made it */ receiptTimer=setTimeout(()=>{RECEIPT=null;renderToast();render()},8000)}
 function clearReceipt(){RECEIPT=null;clearTimeout(receiptTimer);const L=document.getElementById("toastLayer");if(L)L.innerHTML=""}
 /* 1 Oct 2026, Hitesh: "follow the Saleshandy confirmation toast; don't invent
@@ -14960,7 +15014,7 @@ function vM1(){
    <td class="ar tnum">${f(c.prospects)}</td><td class="ar tnum">${sendCap(c)}</td></tr>`).join("");
  return `<div class="mig-wrap"><div class="mig-doc">
   <div class="mig-brand">${logoSVG("logoGradM")}<span class="brand-t">Saleshandy</span></div>
-  <h1 class="mig-h1">Your ${mc.length} clients are now workspaces</h1>
+  <h1 class="mig-h1">${mc.length===1?"Your client is now a workspace":`Your ${f(mc.length)} clients are now workspaces`}</h1>
   <p class="mig-sub" style="margin-bottom:4px">Nothing was exported or re-imported. We moved nothing you cannot see in this table.</p>
   <p class="mig-sub">Done in ${MIG.doneMinutes} minutes at ${MIG.doneAt}. Nothing stopped sending.</p>
 
@@ -14977,7 +15031,7 @@ function vM1(){
   </div>
 
   ${MIG.unassigned?`<div class="mig-block">
-   <h2>${f(MIG.unassigned)} prospects need a decision</h2>
+   <h2>${f(MIG.unassigned)} ${MIG.unassigned===1?"prospect needs":"prospects need"} a decision</h2>
    <p>They were on no workspace's sequences, or on two. They are in your workspace, where
    nobody else can see them. Assigning them is the only work launch day asks of you, and it is
    optional.</p>
@@ -15041,7 +15095,7 @@ function vM2(){
  const done=MIG.unassigned<=0;
  return `<div class="mig-wrap"><div class="mig-doc">
   <div class="mig-brand">${logoSVG("logoGradM2")}<span class="brand-t">Saleshandy</span></div>
-  <h1 class="mig-h1">${done?"All placed. Nothing left in your workspace.":`${f(MIG.unassigned)} prospects to place`}</h1>
+  <h1 class="mig-h1">${done?"All placed. Nothing left in your workspace.":`${f(MIG.unassigned)} ${MIG.unassigned===1?"prospect":"prospects"} to place`}</h1>
   <p class="mig-sub">${done?"Every prospect now sits in the workspace it belongs to. Your workspace holds none.":`Grouped by company. A suggestion appears only where the company's domain
   matches one a workspace already has prospects on. Anything you leave alone stays in your
   workspace, visible to nobody else.`}</p>
@@ -16468,7 +16522,7 @@ function modalHTML(){
   return card(`Roll back the migration?`,`
     <p style="font-size:14px;line-height:21px;margin-bottom:14px">This returns the account to
     exactly how it was before launch: ${MIG.clients.length} client records instead of
-    ${MIG.clients.length} workspaces, and no Home, work queue or switcher.</p>
+    ${f(MIG.clients.length)} ${MIG.clients.length===1?"workspace":"workspaces"}, and no Home, work queue or switcher.</p>
     <div class="conseq">
       <div><span>Your sequences, prospects and email accounts</span><span>Untouched, as they are now</span></div>
       <div><span>Workspaces</span><span>Become client records again</span></div>
@@ -18020,7 +18074,7 @@ function wire(){
  q("[data-pproles]").forEach(b=>b.onclick=()=>{modal={kind:"pproles"};renderModal()});
  q("[data-ppresendall]").forEach(b=>b.onclick=e=>{e.stopPropagation();const ks=b.dataset.ppresendall.split(";;");   /* change 347 */
   ks.forEach(k=>{INVITED[(k.indexOf("w:")===0?"":"t:")+k]="just now"});
-  ppToast(ks.length===1?"Invite resent to "+(b.dataset.ppresendname||(PEOPLE[ks[0]]&&PEOPLE[ks[0]].email)||"1 user")+".":"Invites resent to "+ks.length+" users.",null);render()});
+  ppToast(ks.length===1?"Invite resent to "+(b.dataset.ppresendname||(PEOPLE[ks[0]]&&PEOPLE[ks[0]].email)||"1 user")+".":"Invites resent to "+f(ks.length)+" users.",null);render()});
  q("[data-ppresend]").forEach(b=>b.onclick=()=>{const k=b.dataset.ppresend;INVITED[(k.indexOf("w:")===0?"":"t:")+k]="just now";ppToast(`Invite resent${PEOPLE[k]&&PEOPLE[k].email?" to "+PEOPLE[k].email:""}.`,null);render()});
  q("[data-pproles]").forEach(b=>{if(!b.onclick)b.onclick=()=>{modal={kind:"pproles"};renderModal()}});
  q("[data-ppcl]").forEach(b=>b.onclick=e=>{e.stopPropagation();PP.menu=PP.menu===b.dataset.ppcl?null:b.dataset.ppcl;render()});
@@ -18138,11 +18192,17 @@ const CNXP_FEAT={sub:{name:"Subsequence",plan:1}};
 const CNXP_ACCT={"harbourview.legal":{plan:0,since:-28,start:-31,used:{sends:4860,active_prospects:1840},cr:{lead_finder:120,verification:800,ai:2400,dialer:310}},
  "ashgrove.co":{plan:0,start:-34,ended:true,used:{sends:3120,active_prospects:960,lead_finder:0,ai:0},cr:{lead_finder:0,verification:150,ai:40,dialer:0}}};/* vB P2 fix2-s10 */
 const CNXP_GIT='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="18" cy="18" r="3"/><circle cx="6" cy="6" r="3"/><path d="M6 21V9a9 9 0 0 0 9 9"/></svg>';
-function cnxpDay(n){const [d,m]=TODAY_D.split(" "), x=new Date(2026,CNX_MON.indexOf(m),+d+n); return x.getDate()+" "+CNX_MON[x.getMonth()]}
+function cnxYr(x){/* vB P2 fix8-copy : a day and month, plus the year when it is not 2026 (production prints the year then) */ return x.getDate()+" "+CNX_MON[x.getMonth()]+(x.getFullYear()!==2026?" "+x.getFullYear():"")}
+function cnxFy(x){/* vB P2 fix8-copy : a stored day with no year is 2026 */ x=String(x); return /\d{4}$/.test(x)?x:x+", 2026"}
+function cnxpDay(n){const [d,m]=TODAY_D.split(" "), x=new Date(2026,CNX_MON.indexOf(m),+d+n); return cnxYr(x)}
 const cnxpWhen=d=>d===TODAY_D?"Today":d;
 function cnxpCAct(c,who,text){ACTIVITY.unshift({client:c.id,who,when:"just now",text,at:Date.now()})}
 /* paused: a client-paid workspace follows its own plan (C2), never the agency's payment (C10) */
-function cnxPaused(c){return c&&c.cnOwn?false:grace()}/* vB P2 fix4-B */   /* a connected workspace is never paused by its own plan ending */
+function cnxPaused(c){return c&&c.cnOwn?cnxpStopped(c):grace()}
+/* vB P2 fix8-planend : G2-64, G2-67 */
+const cnxpZero=c=>{const r=RES.sends&&RES.sends.rows[c.id]; return !!r&&!(r.cap>0)};
+function cnxpStopped(c){return !!(c&&c.cnOwn&&c.cnOwn.lapsed&&(grace()||cnxpZero(c)))}
+const cnxpSendTxt=c=>cnxpStopped(c)?"so sending is paused.":"so sending continues on your limits.";/* vB P2 fix4-B */   /* a connected workspace is never paused by its own plan ending */
 const cnxpEvery=()=>cnxOwnList().length?"every workspace on your plan":"every workspace";   /* C10: a client-paid workspace keeps sending */
 const cnxpHeld=L=>L.filter(c=>!c.cnOwn).reduce((t,c)=>t+activeSeqs(c),0);
 const cnxpWho=c=>c.cnOwn.owner||c.email;
@@ -18194,7 +18254,7 @@ function cnxpRowsOut(c){const keep={}; RK.forEach(k=>{const r=RES[k].rows[c.id];
 
 /* ── C2: the client's plan lapses ── */
 function cnxpLapse(c,why){if(!c||!c.cnOwn) return; c.cnOwn.lapsed={on:TODAY_D,why:why||"ended"};
- cnxpCAct(c,"Saleshandy",why==="failed"?"The plan's payment failed. Sending continues on the agency's limits":"The plan ended. Sending continues on the agency's limits")}/* vB P2 fix4-B */
+ cnxpCAct(c,"Saleshandy",(why==="failed"?"The plan's payment failed. ":"The plan ended. ")+(cnxpStopped(c)?"Sending is paused":"Sending continues on the agency's limits"))}/* vB P2 fix8-planend *//* vB P2 fix4-B */
 const cnxpWhy=c=>c.cnOwn.lapsed.why==="failed"?"payment failed":"plan ended";
 /* vB P2 fix-s10 : a plan that has ended or failed to charge pauses every sequence in the workspace; the toggle and Launch wait for it */
 function planGate(c){return !!(c&&c.cnOwn&&c.cnOwn.lapsed)}
@@ -18207,11 +18267,11 @@ function cnxpRenewAsk(c){const to=cnxpWho(c), fail=c.cnOwn.lapsed&&c.cnOwn.lapse
 /* the banner on the record and inside the workspace; the button once a day (same pattern as C3). Production shows an ended plan as a danger banner (header-banner.tsx:316-322) */
 function cnxpLapseBar(c,mb){const L=c&&c.cnOwn&&c.cnOwn.lapsed; if(!L) return ""; const asked=cnxpAsked(c);   /* vB P2 wq-d1d5 */
  const act=!canI("limits")?"":asked?`<span class="grace-who">You asked ${cnxEsc(cnxpWho(c))} ${CNXP.ren[c.id]===TODAY_D?"today":"on "+CNXP.ren[c.id]}</span>`:`<button type="button" class="shd-button shd-button--primary shd-button--sm grace-go" data-cnxpren="${c.id}">${cnxpAskBtn(c)}</button>`;
- return `<div class="msg grace grace-bar grace-red cnxp-bar" style="margin-bottom:${mb==null?20:mb}px" role="status">${warnI}<span class="grace-t"><strong>Client's ${cnxpWhy(c)} ${wqOn(L.on)}, so sending continues on your limits.</strong></span>${act}</div>`}
+ return `<div class="msg grace grace-bar grace-red cnxp-bar" style="margin-bottom:${mb==null?20:mb}px" role="status">${warnI}<span class="grace-t"><strong>Client's ${cnxpWhy(c)} ${wqOn(L.on)}, ${cnxpSendTxt(c)}</strong></span>${cnxpZero(c)&&!grace()&&canI("limits")&&view.name!=="record"/* vB P2 fix8-planend : G2-67, not on the record: its Limits card has Change limits */?`<button type="button" class="shd-button shd-button--secondary shd-button--sm grace-go" data-dngo="lim|sends|${c.id}">Change limits</button>`:""}${act}</div>`}
 /* graceNote for a client-paid workspace: its own plan, never the agency's payment (C10). The client renews (production's renew: the checkout) */
 function cnxpNote(c){const L=c.cnOwn.lapsed; if(!L) return ""; if(!asClient) return cnxpLapseBar(c,16);
  const adm=actingRole(c)==="Client Admin";
- return `<div class="msg grace grace-bar grace-red cnxp-bar" style="margin-bottom:16px" role="status">${warnI}<span class="grace-t"><strong>Your plan ${L.why==="failed"?`payment failed ${wqOn(L.on)}`:`ended ${wqOn(L.on)}`}, so sending continues on ${cnxEsc(AGENCY.name)}'s limits.</strong></span>${adm?`<button type="button" class="shd-button shd-button--primary shd-button--sm grace-go" data-cnxprenew="${c.id}">Renew Plan</button>`:`<span class="grace-who">Your Client Admin can renew it.</span>`}</div>`}
+ return `<div class="msg grace grace-bar grace-red cnxp-bar" style="margin-bottom:16px" role="status">${warnI}<span class="grace-t"><strong>Your plan ${L.why==="failed"?`payment failed ${wqOn(L.on)}`:`ended ${wqOn(L.on)}`}, ${cnxpStopped(c)?"so sending is paused.":`so sending continues on ${cnxEsc(AGENCY.name)}'s limits.`}</strong></span>${adm?`<button type="button" class="shd-button shd-button--primary shd-button--sm grace-go" data-cnxprenew="${c.id}">Renew Plan</button>`:`<span class="grace-who">Your Client Admin can renew it.</span>`}</div>`}
 function cnxpRenewed(c,i){const O=c.cnOwn, pl=CNX_PLANS[i]; delete O.lapsed; delete CNXP.ren[c.id]; O.plan=pl[0]+" (Monthly)"; O.price=pl[1]; O.start=TODAY_D; O.next=cnxpNext();   /* vB P2 fix-s10 : bought today, bills a month on */
  cnxpCAct(c,ACTING_EMAIL||cnxpWho(c),`Renewed the plan (${pl[0]})`);
  CNX.notes.unshift({html:`<b>${cnxEsc(c.name)}</b> renewed its plan.`,when:"Just now"});
@@ -18279,7 +18339,7 @@ function cnxpBought(c,k,n){if(c.cnOwn){cnxpSrcOf(c)[k].cap+=n; return} c.bought=
 function cnxpActs(c){if(!c.cnOwn&&!c.own&&actingRole(c)==="Client Admin") return {facts:"",ctl:cnxpBuyMenu(c,["sends"].concat(CNXP_KS))};/* vB P2 fix4-D */if(!c.cnOwn||actingRole(c)!=="Client Admin") return {facts:"",ctl:""};
  const ag=cnxEsc(AGENCY.name), asks=CNXP.asks.filter(a=>a.ws===c.id&&RES[a.k]);
  const facts=asks.length?`<span class="cnx-asks">${asks.map(a=>`<span class="cnx-ask1"><span class="cnx-fact">Asked ${ag} for ${f(a.n)} ${RES[a.k].label} ${a.sent===TODAY_D?"today":"on "+a.sent}</span><button type="button" class="linkbtn cnx-cancel" data-cnxpaskx="${CNXP.asks.indexOf(a)}">Cancel ask</button></span>`).join("")}</span>`:"";
- const ask=CNXP_KS.some(k=>RES[k]&&!CNXP.asks.some(a=>a.ws===c.id&&a.k===k))?`<button type="button" class="linkbtn" data-cnxpcask="${c.id}|${cnxpAskK(c)}" aria-haspopup="dialog">Ask ${ag}</button>`:"";
+ const ask=CNXP_KS.some(k=>RES[k]&&!CNXP.asks.some(a=>a.ws===c.id&&a.k===k))?`<button type="button" class="linkbtn" data-cnxpcask="${c.id}|${cnxpAskK(c)}" aria-haspopup="dialog"${AGENCY.name.length>24?` title="Ask ${ag}"`:""}>Ask ${ag}</button>`:"";
  const buy=`<span class="bs-mb au-mb"><button type="button" class="linkbtn au-buy" data-bsmb aria-haspopup="menu" aria-expanded="false">Buy more${HDR_I.down}</button><div class="bs-mb-menu au-menu" role="menu" hidden>${CNXP_BUYK.filter(k=>RES[k]).map(k=>`<button type="button" role="menuitem" data-cnxpbuyk="${c.id}|${k}">${RES[k].label}</button>`).join("")}</div></span>`;
  return {facts,ctl:ask+buy}}
 document.addEventListener("click",e=>{const b=e.target.closest&&e.target.closest("[data-cnxpbuyk]"); if(!b) return; const [id,k]=b.dataset.cnxpbuyk.split("|"), c=byId[id]; if(!c) return;
@@ -18438,7 +18498,7 @@ const CNX={reqs:[],notes:[],cnotes:[],menu:null,plan:1,back:null};   /* vB P2 fo
 const cnxEsc=s=>String(s==null?"":s).replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;");
 const CNX_MON=["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"];
 const CNX_DAYS=14;   /* a request lasts 14 days (O4, D6, E2) */
-const cnxEnds=d=>{const [dd,mm]=String(d).split(" "), x=new Date(2026,CNX_MON.indexOf(mm),+dd+CNX_DAYS); return x.getDate()+" "+CNX_MON[x.getMonth()]};
+const cnxEnds=d=>{const [dd,mm,yy]=String(d).split(" "), x=new Date(+yy||2026,CNX_MON.indexOf(mm),+dd+CNX_DAYS); return cnxYr(x)};/* vB P2 fix8-copy : year */
 /* who may connect a client's account: the people who may add a workspace (A8, H8); since vE E174 that is Account Owners only */
 const cnxCanConnect=()=>canAddWs();   /* vB on vE E174: "Client's existing account" is an Add a workspace path, so only Account Owners (was Owner and Admins, A8) */
 const cnxCAs=c=>(c.users||[]).filter(u=>u[1]==="Client Admin").map(u=>u[0]);
@@ -18455,7 +18515,7 @@ const CNX_KNOWN={"harbourview.legal":{id:"hl",name:"Harbourview Legal",company:"
  owner:"owner@harbourview.legal",ownerName:"Claire Okoro",code:"HV",with:[]},   /* vB P2 connect-edges: owner (A2, B3, B7), code prefix (A18), agencies with access (A7, A14, C7) */
  /* vB P2 connect-edges: the accounts the review states reach. sso B9, here B5, lapsed B6, agency A6, otherWs A13, with A7/A14/C12 */
  "kestrel.dental":{id:"kd",name:"Kestrel Dental",company:"Kestrel Dental Group",colour:"#0369A1",owner:"owner@kestrel.dental",ownerName:"Dr Imran Sethi",users:[["frontdesk@kestrel.dental","Viewer"]],seqs:["New patients, Q4","Practice managers"],code:"KD",tails:["3R-8WMT","6N-4DVQ"]/* vB P2 fix-s06 : a code of its own (code-sso 7) */,sso:true,here:["sam","priya"],with:[]},
- "lumen.studio":{id:"ls",name:"Lumen Studio",company:"Lumen Studio Ltd",colour:"#6D28D9",owner:"owner@lumen.studio",ownerName:"Mara Lindgren",users:[],seqs:["Brand refresh leads"],code:"LS",with:[{name:"Brightpath Agency",initials:"BA",since:"2 Oct"}]},
+ "lumen.studio":{id:"ls",name:"Lumen Studio",company:"Lumen Studio Ltd",colour:"#6D28D9",owner:"owner@lumen.studio",ownerName:"Mara Lindgren",users:[],seqs:["Brand refresh leads"],code:"LS",with:[{name:"Brightpath Agency",initials:"BA",since:"2 Oct 2025"}]},
  "acme.io":{id:"ac",name:"Acme",company:"Acme Inc",colour:"#475569",owner:"owner@acme.io",ownerName:"Jonas Pike",users:[],seqs:["Pilot outreach"],code:"AC",lapsed:true,with:[]},
  "atlasmfg.co.uk":{id:"au",name:"Atlas Manufacturing",company:"Atlas Manufacturing UK Ltd",colour:"#9333EA",owner:"owner@atlasmfg.co.uk",ownerName:"Gareth Price",users:[],seqs:["UK distributors"],code:"AU",with:[]},
  "brightpath.agency":{name:"Brightpath Agency",owner:"hello@brightpath.agency",agency:true},
@@ -18507,7 +18567,7 @@ const cnxeNorm=v=>{const s=String(v).toUpperCase().replace(/[^A-Z0-9]/g,""); ret
 const cnxeLocked=()=>CNX.lock>Date.now();
 const cnxeHM=t=>{const d=new Date(actNow()+(t-Date.now())), h=d.getHours(); return String(h%12||12).padStart(2,"0")+":"+String(d.getMinutes()).padStart(2,"0")+" "+(h<12?"AM":"PM")};   /* vB P2 fix-s06 : the demo clock, 12-hour as production (code-locked 3) */
 const cnxeLockMsg=()=>`Too many wrong codes. Try again today at ${cnxeHM(CNX.lock)}, or enter the Account Owner's email.`;   /* vB P2 fix-s06 : only codes wait; an email still sends a request (code-locked 1) */   /* A17 */
-const cnxeAdd=(d,n)=>{const [dd,mm]=String(d).split(" "), x=new Date(2026,CNX_MON.indexOf(mm),+dd+n); return x.getDate()+" "+CNX_MON[x.getMonth()]};
+const cnxeAdd=(d,n)=>{const [dd,mm,yy]=String(d).split(" "), x=new Date(+yy||2026,CNX_MON.indexOf(mm),+dd+n); return cnxYr(x)};/* vB P2 fix8-copy : year */
 /* A18: one live code per account, 7 days, single use. Create new code replaces it (the old one reads as expired) */
 const CNXE_TAIL=["7K-2QPX","9D-4TRW","3M-8KZN","5R-6WJT","2F-9LMB"];
 function cnxeLive(dom){return Object.keys(CNX.codes).map(k=>Object.assign({k},CNX.codes[k])).filter(C=>C.dom===dom&&!C.dead&&!C.used)[0]||null}
@@ -18576,7 +18636,7 @@ function cnxeGate(){const ag=cnxEsc(AGENCY.name);
   <div class="cnx-btns"><button type="button" class="shd-button shd-button--primary" data-cnxopen>Open Saleshandy</button></div>`,"","Asked for a new request");/* vB P2 fix3-L2 : E005 */   /* vB P2 fix2-s05 : client-declined 2, ended 1: a way on, as row 22 gave the other cards */
  if(CNX.reqs.indexOf(r)>-1) return null;
  const OPEN=pri=>`<button type="button" class="shd-button shd-button--${pri?"primary":"tertiary"}" data-cnxopen>Open Saleshandy</button>`;
- if(r.ok) return cnxeCard(`<h1 class="cnx-h">${ag} already has access</h1><p class="cnx-done">You approved it on ${r.ok}.</p><p class="cnx-done">Remove them any time in Settings › Agency access.</p>
+ if(r.ok) return cnxeCard(`<h1 class="cnx-h">${ag} already has access</h1>${r.via?"":`<p class="cnx-done">You approved it on ${r.ok}.</p>`}<p class="cnx-done">Remove them any time in Settings › Agency access.</p>
   <div class="cnx-btns">${OPEN(true)}</div>`,"","Access approved");   /* B4, approved; vB P2 fix-s05 : the same next step as right after approving (ended-approved 1) */
  if(r.end){const e=r.end, ex=e.why==="expired", H=e.why==="cancelled"?`${ag} cancelled this request on ${e.when}`:ex?`${ag}'s request expired on ${e.when}`:`You declined ${ag}'s request on ${e.when}`,
    ASK=`<button type="button" class="shd-button shd-button--${ex?"primary":"tertiary"}" data-cnxeagain>Ask for a new request</button>`;
@@ -18776,13 +18836,15 @@ function cnxMake(r){const A=cnxAcct(r.email), dom=String(r.email).split("@")[1]|
   cnOwn:{from:"connect",since:TODAY_D,owner:A.owner||r.email,payer:A.owner||r.email,used:{sends:12480,active_prospects:2140,lead_finder:310,ai:45}}};   /* vB P2 connect-edges: the account's Owner today (B7) */
  if(A.owner) c.users[0][0]=A.owner, c.email=A.owner, c.users=c.users.filter((u,j)=>!j||u[0]!==A.owner);   /* vB P2 connect-edges */
  if(A.ownerName) c.users[0][2]=A.ownerName; LASTSEEN[c.users[0][0]]="today";   /* vB P2 fix-shared: a named Owner who approved today */
- if(A.lapsed) c.cnOwn.lapsed=true;   /* vB P2 connect-edges: B6, approval still works; round 2b shows Paused (C2) */
+ if(A.lapsed) c.cnOwn.lapsed={on:cnxpDay(-3),why:"ended"};/* vB P2 fix8-planend : G2-73, an ended plan always carries its end date */   /* vB P2 connect-edges: B6, approval still works; round 2b shows Paused (C2) */
  SEND_DOMAINS[id]=[base+"-mail.com",base+"-team.com"]; SEQ_SETS[id]=A.seqs||[];
  growMailboxes(c); c.mailboxes.forEach(m=>{m[3]="client"}); growSequences(c);   /* every email account is the client's own */
  CLIENTS.push(c); byId[id]=c;
  if(Array.isArray(ME().ws)&&ME().ws.indexOf(id)<0) ME().ws.push(id);   /* as create(): an Admin reaches what they brought in */
  const i=CNX.reqs.indexOf(r); if(i>-1) CNX.reqs.splice(i,1);
- r.ok=TODAY_D; cnxeLink(c,true);   /* vB P2 connect-edges: B4 "already has access"; A7, A14 the account's agencies */
+ r.ok=TODAY_D; cnxeLink(c,true);
+ CNX.reqs.filter(x=>x!==r&&cnxeDom(x.email)===cnxeDom(r.email)).forEach(x=>{CNX.reqs.splice(CNX.reqs.indexOf(x),1); x.ok=TODAY_D; x.via="connected"});   /* vB P2 fix8-connect : G2-04, G2-25, G2-26: the account is connected, so its other open requests end with no decline counted */
+   /* vB P2 connect-edges: B4 "already has access"; A7, A14 the account's agencies */
  if(r.code){logAct(id,`Connected ${c.name} with an access code from ${c.cnOwn.owner}`);   /* vB P2 connect-edges: A15. vB P2 no-paid-by: no "Paid by client" in the log */
   CNX.cnotes.unshift({ws:id,to:c.cnOwn.owner,html:`<b>${cnxEsc(AGENCY.name)}</b> used your access code and can now work in your account.`,when:"Just now",go:"remove"}); cnxpRows(c)/* vB P2 usage-connected */; return c}   /* B10 */
  logAct(id,`${r.email} approved ${AGENCY.name}'s request`);   /* vB P2 no-paid-by */
@@ -18991,7 +19053,7 @@ const cnxMenuItem=c=>canI("destructive")?`<button class="menu-i" role="menuitem"
 /* ── W9: the Client Admin's Usage & billing ── */
 function cnxClientBill(c){if(!c.cnOwn||actingRole(c)!=="Client Admin") return "";/* vB P2 fix-s11 */   /* Plan Details, Modify Subscription and Manage Billing need the subscription permission (production: ACCOUNT_SUBSCRIPTION_READ), held by the Client Admin */   /* vB P2 usage-connected: the heading says it sits on top of the limits above */   /* vB P2 no-paid-by: only a connected workspace has a plan of its own to show; no Paid by panel above it, no "Pay for this workspace yourself" */
  const O=c.cnOwn;
- return `<h2 class="cnxp-own-h">Your plan</h2><div class="bsx-eoc cnx-cbp"><div class="bsx-ec">${bsxPlanDetails(O.plan||"Outreach Pro (Monthly)",[["Start Date",bsxD((O.start||O.since)+", 2026")/* vB P2 fix-s10 *//* vB P2 r5-client : C13 */]].concat(O.lapsed?[["Ended On",bsxD(O.lapsed.on+", 2026")],["Next Billing Amount","–"]]/* vB P2 paidby-edges: C2 */:[["Next Billing Date",bsxD(O.next||PLAN.next)],["Next Billing Amount",O.price?cnxMoney(O.price):"$99.00"]]),{sec:!!O.lapsed,renew:O.lapsed?c.id:null}/* vB P2 fix2-s10 */)}</div></div>`}
+ return `<h2 class="cnxp-own-h">Your plan</h2><div class="bsx-eoc cnx-cbp"><div class="bsx-ec">${bsxPlanDetails(O.plan||"Outreach Pro (Monthly)",[["Start Date",bsxD(cnxFy(O.start||O.since))/* vB P2 fix-s10 *//* vB P2 r5-client : C13 */]].concat(O.lapsed?[["Ended On",bsxD(cnxFy(O.lapsed.on))],["Next Billing Amount","–"]]/* vB P2 paidby-edges: C2 */:[["Next Billing Date",bsxD(O.next||PLAN.next)],["Next Billing Amount",O.price?cnxMoney(O.price):"$99.00"]]),{sec:!!O.lapsed,renew:O.lapsed?c.id:null}/* vB P2 fix2-s10 */)}</div></div>`}
 
 /* ── vB P2 no-paid-by: W12, the "Paid by client" group under Usage & limits and Billing's "Paid by client" line, are gone ── */
 
@@ -19018,9 +19080,10 @@ function cnxWire(){const q=s=>document.querySelectorAll(s); cnxpWire();   /* vB 
  q("[data-cnxback]").forEach(b=>b.onclick=()=>{clearReceipt(); const d=view.done, r=view.req, c=CNX.back; CNX.back=null;
   cnxLandAgency(d==="ok"&&c?`${cnxEsc(c.name)} approved your request to connect their account.`:d==="no"?`${cnxEsc(r.email)} declined your request to connect their account.`:null,d==="ok"&&c?c.id:null)});
  q("[data-cnxapprove]").forEach(b=>b.onclick=()=>{
-   if(CNX.reqs.indexOf(view.req)<0){view=Object.assign({},view,{done:"ok"}); render(); return}   /* B8: a second click shows the approved state */
+   if(CNX.reqs.indexOf(view.req)<0){if(view.req.ok&&!view.req.via) view=Object.assign({},view,{done:"ok"}); /* vB P2 fix8-connect : G2-23, G2-26: an ended request shows its ended page */ render(); return}   /* B8: a second click shows the approved state */
   CNX.back=cnxMake(view.req); view=Object.assign({},view,{done:"ok"}); render()});
   q("[data-cnxdecline]").forEach(b=>b.onclick=()=>{
+  if(CNX.reqs.indexOf(view.req)<0){render(); return}   /* vB P2 fix8-connect : G2-24: an ended request cannot be declined */
   const r=view.req, at=CNX.reqs.indexOf(r), dm=cnxeDom(r.email), D0=CNX.declines[dm]?Object.assign({},CNX.declines[dm]):null;   /* vB P2 fix2-s05 : client-declined 1 */
   cnxDecline(r); const A0=ACTIVITY[0], N0=CNX.notes[0]; view=Object.assign({},view,{done:"no"});
   cnxeUndoToast("Request declined.",()=>{const a=ACTIVITY.indexOf(A0); if(a>-1) ACTIVITY.splice(a,1); const n=CNX.notes.indexOf(N0); if(n>-1) CNX.notes.splice(n,1);
@@ -20261,7 +20324,8 @@ function hoRmIds(p){if(p.invited||p.owner||p.me) return [];
 function hoDelHTML(p){const ids=hoRmIds(p); modal.to=modal.to||{}; const tk=hoTasks(p,ids,modal.to,1), kr=p.kind==="team"?hoKeyRow(p,ids,modal.to):"";
  if(!ids.length&&!kr) return "";
  return `<div class="field ut-ho"><span class="flabel">Hand over</span>${hoList(p,ids,modal.to,"prmto_",kr)}${tk?`<p class="sub nc-hint">${tk}</p>`:""}</div>`}   /* vB P2 r7-keys; vB P2 fix-s12 */
-function pnDelGo(){const p=personOf(modal.key); if(!p) return;
+function pnDelGo(){return actDeferred(pnDelGo0,arguments)}/* vB P2 fix8-removal */
+function pnDelGo0(){const p=personOf(modal.key); if(!p) return;
  const hoIds=hoRmIds(p), to=modal.to||{}; if(!hoIds.every(id=>to[id])) return; let HO={sentence:"",undo:()=>{}};   /* vB P2 handover */
  if(p.kind==="team"){if(p.owner||p.me||!personCanRemove(p)) return; HO=hoApply(p,hoIds,to,false,true); const P=PEOPLE[p.k]; delete PEOPLE[p.k]; logAct(null,`${p.name} deleted`); modal=null; renderModal(); if(PN) pnClose(true);
   receipt("people",`${p.name} removed.${HO.sentence?" "+HO.sentence:" Nothing to hand over."}`/* vB P2 fix-s12 : short, no pronoun; Activity has the detail */,()=>{PEOPLE[p.k]=P; HO.undo()},`${p.name} removed from the account`); RECEIPT.variant="success"; render(); return}   /* vB P2 handover */
@@ -24588,6 +24652,9 @@ button.hdr-chip{cursor:pointer}
 .pacc-r.hx-r .pacc-k{padding-top:14px}
 .modal.hx,.modal.hx .modal-b{overflow:visible}
 .modal.hx .ac-lead{margin-bottom:16px}
+/* vB P2 fix8-removal : G3-33, from five lines the hand over list scrolls inside the dialog (the body is the Invite and Users sheets' own pattern, .modal.inv-b .modal-b); fewer lines keep overflow visible so a select's menu is not clipped */
+.modal.hx:has(.prm-list>:nth-child(5)) .modal-b{overflow-y:auto;min-height:0;flex:1 1 auto}
+.modal.hx:has(.prm-list>:nth-child(5)) .modal-h,.modal.hx:has(.prm-list>:nth-child(5)) .modal-f{flex:none}
 /* vB P2 handover: "Same person for all" on top of the lines (board frame.css, 11-handover); the sheets' facts line; the Connect sheets */
 .hx-all{display:flex;align-items:center;justify-content:space-between;gap:12px 16px;padding:12px 14px;border-bottom:1px solid var(--gray-16)}
 .hx-all .sub{flex:none;font-size:14px;line-height:20px;color:#4B5563}
@@ -26387,6 +26454,12 @@ tr.cnx-pend>td{height:67px;box-sizing:border-box}   /* vB P2 fix-s04 : sent 1, o
 /* the four list tables take one more column, Workspace, after the item's name */
 .apx-acct .axq>*,.apx-acct [data-ap^="row|"]>*{width:auto!important}
 .apx-acct .ac-wsc .ax17,.apx-acct td.ac-wsc{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+/* vB P2 fix8-overflow : G5-02, G5-05, the Admin Panel keys and webhooks tables keep their column widths (as MCP does): long text cuts inside its cell (title on hover) and Created By, Created Date and Actions stay on the page */
+.apx-acct .axo{table-layout:fixed;width:100%}
+.apx-acct [data-ap^="row|"]>*:not(:last-child){overflow:hidden}
+.apx-acct [data-ap^="row|"]>*:not(:last-child) .ax17{overflow:hidden;text-overflow:ellipsis;white-space:normal;overflow-wrap:anywhere}
+.apx-acct [data-ap^="row|"]>.ac-wsc .ax17,.apx-acct [data-ap^="row|"]>.ac-wsc *{white-space:nowrap;overflow-wrap:normal;text-overflow:ellipsis;overflow:hidden;max-width:100%}
+.apx-acct .axd1 .ax1,.apx-acct .axd6 .axx{display:block;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .apx-acct[data-apx="apikey"] .axq>:nth-child(1),.apx-acct[data-apx="apikey"] [data-ap^="row|"]>:nth-child(1){width:22.455%!important}
 .apx-acct[data-apx="apikey"] .axq>:nth-child(2),.apx-acct[data-apx="apikey"] [data-ap^="row|"]>:nth-child(2){width:20.958%!important}
 .apx-acct[data-apx="apikey"] .axq>:nth-child(3),.apx-acct[data-apx="apikey"] [data-ap^="row|"]>:nth-child(3){width:21.707%!important}
@@ -26691,6 +26764,10 @@ body:has(.ea-pgr) #demoPill{bottom:56px}   /* the prototype's Demo pill clears p
 .ea-sni{display:flex;align-items:center;gap:8px}
 .ea-fn{margin:0;font:600 14px/20px Inter,sans-serif;color:#1F2937;cursor:pointer}
 .ea-em{margin:0;font:500 12px/18px Inter,sans-serif;color:#4B5563;cursor:pointer}
+/* vB P2 fix8-overflow : G4-02, a long sender name or address cuts with "..." inside the cell; the shared tooltip shows the whole text when something is cut */
+.ea-sni>.ea-fn,.ea-sni>.ea-em{min-width:0;flex:0 1 auto;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.ea-sni>.ea-type,.ea-sni>.ea-st,.ea-sni>.ea-def,.ea-sni>.ea-tip{flex:none}
+.dq-fore.uw-tip{overflow-wrap:anywhere}   /* an address has no break points: the tooltip breaks it rather than print past its box */
 .ea-type,.ea-st{width:16px;height:16px;flex:none;display:block}
 .ea-def{display:flex;height:18px;padding:0 8px;border-radius:100px;background:#D1FAE5;color:#1F2937;font:400 12px/18px Inter,sans-serif}
 .ea-wsn{display:block;max-width:234px;overflow:hidden;text-overflow:ellipsis;font:400 14px/20px Inter,sans-serif;color:#1F2937}
@@ -26933,6 +27010,9 @@ body:has(.ea-pgr) .ver-tog{left:97px;bottom:6px}
 /* vB P2 work-queue css begin */
 /* the Workspaces list's card and table numbers (ws-card, ws-tbl: th 12/16 600 #4B5563 at 46px, td 14/20 with 12px 16px 12px 24px) */
 .wq-wrap{padding:20px 24px 72px}
+/* vB P2 fix8-pagers : the bar sits 16px under its table, as Activity's does (Users and Members already have a 16px gap) */
+.pp-wrap>.ra-pg,.rmt>.ra-pg{margin-top:0}.wq-wrap>.ra-pg{margin-top:16px}
+.apx>.ra-pg{margin:16px 24px 24px}   /* the webhook list sits in the scraped page, whose content is inset 24px */
 .wq-card{background:#fff;border-radius:8px;box-shadow:0 1.62px 3.239px rgba(0,0,0,.16);overflow:hidden}
 .wq-t{width:100%;border-collapse:separate;border-spacing:0;table-layout:auto}
 .wq-t th{height:46px;padding:0 16px 0 24px;font-size:12px;line-height:16px;font-weight:600;color:#4B5563;text-align:left;white-space:nowrap;background:#fff;border-bottom:1px solid #E5E7EB}
@@ -27417,6 +27497,17 @@ table.sqt td .sq-acts{display:inline-flex;margin:4px 0 0 12px;vertical-align:mid
 .rlt-t2 td.rlt-rnc .rlt-rn2{display:block;line-height:20px}
 .ubf-acts .cnx-asks{padding-left:0}
 .ubf-acts .cnx-fact{font-size:14px;line-height:20px}
+/* vB P2 fix8-overflow : G2-84, a long agency name wraps in the ask line and the header, and is cut on the Ask button and the renewal line, so nothing prints over its neighbour */
+.ubf-acts{flex-wrap:wrap;row-gap:8px;column-gap:16px}
+.ubf-acts .cnx-asks{flex:1 1 320px;min-width:0;display:block;margin-right:0}
+.cnx-ask1{display:block}.ubf-acts .cnx-ask1 .cnx-fact{display:inline;white-space:normal;overflow-wrap:anywhere}
+.ubf-acts .cnx-cancel{display:inline;white-space:nowrap}
+.ubf-acts .cnx-ask1 .cnx-fact{margin-right:12px}
+.ubf-acts .ub-act{flex:0 1 auto;min-width:0;margin-left:auto}
+.ubf-acts .ub-act [data-cnxpcask]{max-width:300px;overflow:hidden;text-overflow:ellipsis}
+.rlt-t2 .rlt-hn{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden;white-space:normal;text-align:right;overflow-wrap:anywhere}
+.rlt-t2 th.rlt-lh,.rlt-t2 th.ulr-lh{vertical-align:middle}
+.rlt-t2 td.rlt-rnc .rlt-rn2{white-space:normal;overflow-wrap:anywhere}
 .cnx-m .cnx-err.cnxp-akl{min-height:18px}
 /* vB P2 fix4-A2: the Resource header is Phase 1's again (40px, 500, Gray 500) */
 /* vB P2 fix2-s07 */
