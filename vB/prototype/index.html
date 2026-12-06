@@ -14089,7 +14089,7 @@ const cnxpAsked=c=>{const d=CNXP.ren[c.id]; if(!d) return false; const n=CYCLE.d
 const wqLive=c=>c&&!c.disabled&&!c.deletedOn&&!c.acct;
 /* one sentence per usage row, in Usage & limits' and the bell's words */
 const wqT=t=>t.replace(/\b(\d{1,2}):(\d{2})\b(?! ?[AP]M)/,(m,h,mi)=>String((+h)%12||12).padStart(2,"0")+":"+mi+(+h<12?" AM":" PM"));   /* vB P2 fix2-s02 */   /* production's getRelativeDate time, hh:mm a, as the bell writes it */
-function wqUseText(c,y,still){const R=RES[y.k], cp=c&&c.cnOwn&&R.rows[c.id]?R.rows[c.id].cap:y.cap;   /* vB P2 fix3-O4 : E002 */
+function wqUseText(c,y,still){const R=RES[y.k], cp=c&&c.cnOwn&&c.cnOwn.lapsed&&R.rows[c.id]?R.rows[c.id].cap:y.cap;/* vB P2 fix10-demo : "All 0 used" on a live own plan */   /* vB P2 fix3-O4 : E002 */
  if(y.out&&y.k==="sends") return grace()?`All ${f(cp)} emails used.`:`All ${f(cp)} emails used, so sending paused ${wqDay1(c)}.`;   /* vB P2 fix2-s02 */   /* while payment has failed sending stopped everywhere on that day; no workspace stop time of its own */
  if(y.out&&y.k==="lead_finder"){return `All ${f(cp)} ${dnRes(y.k)} used, so searches stopped ${wqDay1(c)}.`}   /* vB P2 fix-s02 */   /* vB P2 fix2-s02 */
  if(y.out&&y.k==="ai") return `All ${f(cp)} ${dnRes(y.k)} used, so AI writing stopped ${wqDay1(c)}.`;   /* vB P2 fix2-s02 */
@@ -14150,7 +14150,7 @@ function wqPage(){const Q=wqItems();
  const row=x=>`<tr class="wq-r" data-wqt="${x.t}"><td class="wq-c1">${wqWs(x)}</td>${wqBtn(x)?`<td class="wq-c2">${x.txt}</td><td class="wq-ca">${wqBtn(x)}</td>`:`<td class="wq-c2" colspan="2">${x.txt}</td>`}</tr>`;
  /* option B of three compared (shots/option-a|b|c.png): one table, grouped by what it costs to wait, colour on the group name only */
  const g8=fx8Page("wq",Q.length,null), Qp=Q.slice(g8.from,g8.to);   /* vB P2 fix8-pagers : G1-26 */
- const body=WQ_GRP.map((g,t)=>{const L=Qp.filter(x=>x.t===t); return L.length?`<tbody><tr class="wq-lab"><th scope="rowgroup" colspan="3"><span class="wq-labt ${g[1]}">${g[0]}</span>${Q.length>RA_SIZES[0]?`<span class="wq-n">${f(Q.filter(x=>x.t===t).length)}</span>`:""}</th></tr>`/* vB P2 fix5-wqn : Hitesh 5 Dec, no group counts on the Work queue page */+L.map(row).join("")+"</tbody>":""}).join("");   /* vB P2 fix2-s02 */
+ const body=WQ_GRP.map((g,t)=>{const L=Qp.filter(x=>x.t===t); return L.length?`<tbody><tr class="wq-lab"><th scope="rowgroup" colspan="3"><span class="wq-labt ${g[1]}">${g[0]}</span></th></tr>`/* vB P2 fix5-wqn : Hitesh 5 Dec, no group counts on the Work queue page *//* vB P2 fix11-wqn : not while paged either */+L.map(row).join("")+"</tbody>":""}).join("");   /* vB P2 fix2-s02 */
  return `<div class="wrap wq-wrap"><div class="card wq-card"><table class="wq-t"><thead><tr><th scope="col">Workspace</th><th scope="col">What needs you</th><th scope="col" class="wq-ca">Actions</th></tr></thead>${body}</table></div>${fx8Bar("wq",Q.length,g8)}</div>`}
 /* review states: #demo=busy&guide=off&connect=<state> */
 const WQ_STATES=[["wq","Work queue: as the Account Owner"],["wq-all","Work queue: every item type"],["wq-pay","Work queue: payment failed"],["wq-admin","Work queue: as an Account Admin"],["wq-pay-admin","Work queue: payment failed, as an Account Admin"],["wq-new","Work queue: a workspace with no limits yet"],["wq-asked","Work queue: client asked to renew today"],["wq-asked-1","Work queue: client asked to renew 1 day ago"],["wq-asked-3","Work queue: client asked to renew 3 days ago"],["wq-bell","Work queue: Notifications"],["wq-empty","Work queue: nothing to act on"],["wq-member","Work queue: an Account Member has no Admin Panel"]];
@@ -14604,7 +14604,7 @@ const wqpRing=t=>`<svg class="wqp-ring" viewBox="0 0 20 20" aria-hidden="true"><
 function wqpPanel(){if(!wqpOn()) return ""; const full=wqpList(), all=full.slice(0,WQP_MAX)/* vB P2 r7-agency */;   /* vB P2 ws-table-ve2: the link carries no count */
  /* vB P2 review2-admin-home : the row leads with the workspace name, the one bold line */
  const li=(x,i)=>{/* vB P2 r7-agency: row 27, the group name leads its rows, in the page's words and colours, and replaces the ring (wqpRing), which said the same in red on every row */ const who=x.ws?wqNm(x.ws):x.acct, btn=x.acct?"":wqBtn(x).replace("shd-button shd-button--secondary shd-button--sm wq-go","linkbtn wqp-go").replace('class="wq-note"','class="wqp-note"')/* vB P2 wq-d1d5 */;
-  return `${i&&all[i-1].t===x.t?"":`<li class="wqp-g"><span class="wq-labt ${WQ_GRP[x.t][1]}">${WQ_GRP[x.t][0]}</span><span class="wq-n">${f(full.filter(y=>y.t===x.t).length)}</span></li>`}<li class="wqp-i" data-wqpt="${x.t}"><div class="wqp-b"><span class="wqp-m">${who}</span><span class="wqp-x">${x.acct/* vB P2 fix3-O3 : E056 */?"Payment failed, so sending is paused. Update the card by "+GRACE.by+" or the account is locked."/* vB P2 fix4-B */:x.txt}</span>${btn}</div></li>`};
+  return `${i&&all[i-1].t===x.t?"":`<li class="wqp-g"><span class="wq-labt ${WQ_GRP[x.t][1]}">${WQ_GRP[x.t][0]}</span></li>`/* vB P2 fix11-wqn : no count on the panel heading */}<li class="wqp-i" data-wqpt="${x.t}"><div class="wqp-b"><span class="wqp-m">${who}</span><span class="wqp-x">${x.acct/* vB P2 fix3-O3 : E056 */?"Payment failed, so sending is paused. Update the card by "+GRACE.by+" or the account is locked."/* vB P2 fix4-B */:x.txt}</span>${btn}</div></li>`};
  return `<aside class="card wqp" aria-labelledby="wqpT"><div class="wqp-h"><h2 class="wqp-t" id="wqpT">Work queue</h2><button type="button" class="linkbtn wqp-all" data-wqpall>See all</button></div><ul class="wqp-l">${all.map(li).join("")}</ul>${full.length>all.length?`<div class="wqp-f"><button type="button" class="linkbtn wqp-more" data-wqpall>${f(full.length-all.length)} more in Work queue</button></div>`:""}</aside>`}/* vB P2 fix3-O3 : E018 */   /* vB P2 fix-s01 : dash-pay 5 */
 document.addEventListener("click",e=>{const b=e.target.closest&&e.target.closest("[data-wqpall]"); if(!b) return; e.preventDefault(); ctx="agency"; asClient=false; inMod=null; openSeq=null; openProspect=null; openReply=null; view={name:"queue"}; render()});
 /* ═══ end vB P2 wq-panel ═══ */
@@ -18502,6 +18502,8 @@ function cnxpBoot(s,ag){const hl=cnxOwnList().find(x=>/harbourview/.test(x.email
   if(s==="credits-client-bell") bell(); return true}
  if(hl&&(s==="locked"||s==="locked-asked")){inside(hl); later(()=>{modal={kind:"cnxplock",client:hl.id,ft:"sub"}}); return true}
  if(hl&&s==="locked-client"){cli(hl); cView="sequences"; openSeq=hl.id+"|"+((hl.sequences||[])[0]||{}).name; seqTab="steps"; later(()=>{modal={kind:"cnxplock",client:hl.id,ft:"sub"}}); return true}
+ if(hl&&s==="plan-own"){RK.forEach(k=>{const r=RES[k].rows[hl.id]; if(r&&!(k==="active_prospects"&&isUnl(k))){r.cap=0; r.used=0; syncRes(k,r)}}); rec(hl.id,"limits"); return true}   /* vB P2 fix10-demo : own plan only, the agency gives 0 */
+ if(hl&&s==="plan-both"){rec(hl.id,"limits"); return true}   /* vB P2 fix10-demo : own plan plus agency limits */
  if(hl&&/^credits/.test(s)){rec(hl.id,"limits");
   return true}/* vB P2 fix-s11 */
  return false}   /* vB P2 no-paid-by: the paidby-* and client-ask boots are gone */
@@ -19187,7 +19189,7 @@ const cnxHashPart=parts=>CNX_HS&&!parts.some(p=>/^connect=/.test(p||""))?["conne
     States: menu, switcher, request (modal), sent, approve, declined, expired, own, record, disconnect, limits, billing,
     client-start, notagency, pastdue. vB P2 no-paid-by: the paidby, client-sent, client-asked, client-pay and after states are gone */
 const CNX_HS=(decodeURIComponent(location.hash).match(/(?:^|[#&])connect=([\w-]+)/)||[])[1]||"";
-const CNX_OWN=["own","record","disconnect","limits","billing"];
+const CNX_OWN=["own","record","disconnect","limits","billing","plan-own","plan-both"];/* vB P2 fix10-demo : the record state seed, no credits story */
 function cnxSeed(){const s=CNX_HS; if(!s) return; const nw=byId.nw, ca=nw&&cnxCAs(nw)[0]; apSeed(s);   /* vB P2 apiset */ cnxpSeed(s);   /* vB P2 paidby-edges */ ptlSeed(s);   /* vB P2 portal */
  if(s==="sent"||s==="approve") cnxSend("owner@harbourview.legal");
  if(CNX_OWN.indexOf(s)>-1) cnxMake(cnxSend("owner@harbourview.legal")), CNX.notes.length=0;
@@ -19608,7 +19610,7 @@ let demoOpen=false, demoVA=null;
 const DEMO_SCN=[["fresh","No workspaces yet"],["busy","Limits running out"],["calm","Nothing wrong"],["crisis","Payment failed"],["many","120 workspaces"]];   /* vE E021; fix5-demo: plain names */
 /* fix5-demo: the starting points. Each one is a review state's own hash, so it is a fresh load like any shared link.
    Every other state stays reachable by its hash and is shown on the canvas. */
-const DEMO_GO=[["","Workspaces"],["request","Connect a client's account"],["approve","Client's approval page"],["code","Client's access code page"],["lapsed","Client's plan has ended"],["ho-panel","Hand over a person's work"],["portal-banner","Bring in Agency Portal accounts"]];
+const DEMO_GO=[["","Workspaces"],["request","Connect a client's account"],["approve","Client's approval page"],["code","Client's access code page"],["plan-own","Client's own plan only"],["plan-both","Client's own plan plus agency limits"],["lapsed","Client's plan has ended"],["ho-panel","Hand over a person's work"],["portal-banner","Bring in Agency Portal accounts"]];
 const DEMO_CANVAS="https://claude.ai/artifact/Cpm7nJrhhsLB8XzbcqDt1P";
 function demoGoTo(k){demoOpen=false; const h="demo=busy&guide=off"+(k?"&connect="+k:""); if(location.hash==="#"+h){location.reload(); return} location.hash=h; location.reload()}
 const DEMO_SHORT={fresh:"Fresh account",busy:"Busy",calm:"Calm",crisis:"Crisis",many:"Many workspaces"};
