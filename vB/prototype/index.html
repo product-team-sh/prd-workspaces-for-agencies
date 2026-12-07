@@ -3492,7 +3492,7 @@ let uwTipEl=null, uwTipAt=null, uwTipBy="", uwPt="mouse";   /* vE E071: uwPt is 
 const UW_SEL=".u-tip[data-uwtip],.wsp-grp[data-uwtip]", UW_CUT="[data-uwcut]";
 function uwHide(){if(uwTipEl)uwTipEl.hidden=true;uwTipAt=null;uwTipBy=""}
 /* vE E071: a name that can be cut (data-uwcut) shows its tooltip only while it is cut, and says the text itself */
-const uwText=ic=>ic.getAttribute("data-uwtip")||ic.textContent.trim();
+const uwText=ic=>{const t=ic.getAttribute("data-uwtip")||ic.textContent.trim(); if(!ic.hasAttribute("data-uwlg")) return t; const L=t.split("\n"); return L.length>11?L.slice(0,10).concat("and "+(L.length-10)+" more").join("\n"):t}/* vB P2 fix12-g3 : G3-28 */
 const uwFind=t=>{const x=t&&t.closest&&t.closest(UW_SEL+","+UW_CUT); if(!x) return null; if(!x.matches(UW_SEL)&&!(x.scrollWidth>x.clientWidth+1)) return null; return x};
 function uwShow(ic,by){if(!ic||!ic.isConnected)return;
  if(!uwTipEl){uwTipEl=document.createElement("div");uwTipEl.className="dq-fore uw-tip";uwTipEl.id="uwTip";uwTipEl.setAttribute("role","tooltip");uwTipEl.setAttribute("aria-hidden","true");document.body.appendChild(uwTipEl)}
@@ -5750,7 +5750,8 @@ function recLimitsCard(c,ro){
   /* change 298 (audit P1-22, Hitesh's C7: A): the Limits tab's grey bar (Gray 400); amber at 90% or more
      (UW_NEAR, the Dashboard's needs-you line), red only when used up; whole percents, and never "100%" before it is */
   const out=r.cap>0&&r.used>=r.cap, pw=r.cap>0?(out?100:Math.min(99,Math.round(r.used/r.cap*100))):0;
-  return apuItem(R.label,r.used,r.cap,{cls:"rc-apu",whole:pw,u:cnxpSpill(k,c)?f(r.used)+" of "+f(r.cap)+" <span>("+CNXP_SPILL_TXT+")</span>"/* vB P2 fix-s11 */:null/* vB P2 r6: a 0 limit with nothing used reads as a dash, as on the Limits tab */,barHTML:pbar(r.cap>0?Math.min(100,r.used/r.cap*100):0,useCol(r.used,r.cap))/* vB P2 fix-s07: record 8 */,noRem:1})   /* vB P2 fix3-O5: a 0 limit with nothing used reads 0 of 0, as the Limits tab */   /* change 297 (audit P1-9) */}).join("");
+  const noLim=!!c.cnOwn&&r.cap<=0&&!(r.used>0), overL=!!c.cnOwn&&r.cap>0&&r.used>r.cap; /* vB P2 fix12-g2 : G2-51 */
+  return apuItem(R.label,r.used,r.cap,{cls:"rc-apu",whole:pw,u:noLim?"No limit set":overL?f(r.cap)+" of "+f(r.cap)+" <span>(100% used)</span>":cnxpSpill(k,c)?f(r.used)+" of "+f(r.cap)+" <span>("+CNXP_SPILL_TXT+")</span>"/* vB P2 fix-s11 */:null/* vB P2 r6: a 0 limit with nothing used reads as a dash, as on the Limits tab */,barHTML:noLim?"<span></span>":pbar(r.cap>0?Math.min(100,r.used/r.cap*100):0,useCol(r.used,r.cap))/* vB P2 fix-s07: record 8 */,noRem:1})   /* vB P2 fix3-O5: a 0 limit with nothing used reads 0 of 0, as the Limits tab */   /* change 297 (audit P1-9) */}).join("");
  /* vE E072: a deleted workspace has no limits (they went to Available), so its card says only what it used */
  if(c.deletedOn) return `<div class="panel rc-card"><div class="panel-h"><span class="panel-t">Limits</span></div><div class="panel-b"><div class="apu-col">${recDelRows(c)}</div></div></div>`;
  /* change E002: no limits yet is said as such, never as six empty bars */
@@ -5904,7 +5905,7 @@ const RA_SIZES=[25,50,100];
 /* vB P2 fix8-pagers : Users (pp), Work queue (wq), Webhooks (wh) and a workspace's Members (mm) page at 25 with pgBar, hidden at 25 or fewer.
    A filter or search changes sig and returns to page 1; the page is clamped, so removing the last row of the last page steps back one page. */
 var FX8={pp:{p:1,sz:25,sig:null},wq:{p:1,sz:25,sig:null},wh:{p:1,sz:25,sig:null},mm:{p:1,sz:25,sig:null}};
-function fx8Page(k,N,sig){const S=FX8[k]; if(sig!=null&&S.sig!==sig){S.sig=sig; S.p=1} const n=Math.max(1,Math.ceil(N/S.sz)); S.p=Math.min(Math.max(1,S.p),n); return {p:S.p,n,from:(S.p-1)*S.sz,to:Math.min(N,S.p*S.sz)}}
+function fx8Page(k,N,sig){const S=FX8[k]; if(sig!=null&&S.sig!==sig){S.sig=sig; S.p=S.want||1; S.want=0}/* vB P2 fix13-state : a page kept in the link survives the first render */ const n=Math.max(1,Math.ceil(N/S.sz)); S.p=Math.min(Math.max(1,S.p),n); return {p:S.p,n,from:(S.p-1)*S.sz,to:Math.min(N,S.p*S.sz)}}
 function fx8Bar(k,N,g){return N<=RA_SIZES[0]?"":pgBar(k,N,FX8[k].sz,g.p,g.n)}
 (function(){const K=Object.keys(FX8), top=()=>{const pg=document.getElementById("page"); if(pg) pg.scrollTop=0};
  document.addEventListener("click",e=>{const t=e.target&&e.target.closest; if(!t) return; for(const k of K){const b=e.target.closest("[data-"+k+"pg]"); if(b){e.preventDefault(); FX8[k].p=+b.getAttribute("data-"+k+"pg"); render(); top(); return}}});
@@ -6577,11 +6578,11 @@ function rmAct(c,act,key){
   if(act==="remove"){if(L.length===1) return; L.splice(i,1); rmToast(c,`Removed ${email} from ${c.name}. They are signed out.`,()=>{L.splice(i,0,u)},`removed ${email}`); logAct(c.id,`${email} removed`)}
   if(act==="disable"){DISABLED[key]=1; rmToast(c,`Disabled ${email}. They can't sign in until you enable them.`,()=>{delete DISABLED[key]},`disabled ${email}`); logAct(c.id,`${email} disabled`)}
   if(act==="enable"){delete DISABLED[key]; rmToast(c,`Enabled ${email}.`,()=>{DISABLED[key]=1},`enabled ${email}`); logAct(c.id,`${email} enabled`)}
-  if(act==="resend"){INVITED[key]="just now"; rmToast(c,`Invite sent again to ${email}.`,null,`resent an invite`)}}
+  if(act==="resend"){INVITED[key]="just now"; actResent(email,c.id)/* vB P2 fix12-g3 : G3-16 */; rmToast(c,`Invite sent again to ${email}.`,null,`resent an invite`)}}
  else {const P=PEOPLE[key.slice(2)]; if(!P) return;
   if(act==="remove"){const ws=(P.ws||[]).slice(); P.ws=ws.filter(x=>x!==c.id);
    rmToast(c,`Removed ${P.name} from ${c.name}. ${P.ws.length?"Their other workspaces stay.":"They have no workspaces now."}`,()=>{P.ws=ws},`removed ${P.name}`); logAct(c.id,`${P.name} removed from this workspace`)}
-  if(act==="resend"){INVITED[key]="just now"; rmToast(c,`Invite sent again to ${P.name}.`,null,`resent an invite`)}}
+  if(act==="resend"){INVITED[key]="just now"; actResent(P.name,c.id)/* vB P2 fix12-g3 : G3-16 */; rmToast(c,`Invite sent again to ${P.name}.`,null,`resent an invite`)}}
  render(); rmFocus("[data-rminvite]");
 }
 function rmPaintGo(c){const g=document.querySelector(".rmt-go"); if(g&&RM.inv) g.innerHTML=rmGoHTML(c)}
@@ -6705,7 +6706,7 @@ function utpDo(c,act,key){utpClose(); const r=utRows(c).find(x=>x.key===key); if
  if(act==="delete"){render(); modal={kind:"prm",key,to:{}}; renderModal(); return}
  if(act==="disable"){modal={kind:"pconfirm",key,act:"disable",px:1}; render(); renderModal(); return}
  if(act==="enable"){modal={kind:"pconfirm",key,act:"enable"}; peopleModalOk("pconfirm"); return}
- if(act==="resend"){INVITED[key]="just now"; rmToast(c,`Invite sent again to ${invEsc(r.name)}.`,null,"resent an invite"); render(); return}
+ if(act==="resend"){INVITED[key]="just now"; actResent(r.name,c.id)/* vB P2 fix12-g3 : G3-16 */; rmToast(c,`Invite sent again to ${invEsc(r.name)}.`,null,"resent an invite"); render(); return}
  if(act==="copyUserId"){try{navigator.clipboard.writeText(String(r.k)).catch(()=>{})}catch(e){} rmToast(c,"User ID Successfully Copied",null,"copied a user ID"); render()}}
 function utpCsv(c){const rows=rmTeam(c), q=s=>'"'+String(s).replace(/"/g,'""')+'"';
  const t=["Name,Emails,User Role,Teams,Login Time,Logout Time,IP Address,Location"].concat(rows.map((r,i)=>{const d=utpSeen(r,i); return [r.name,r.email,r.P.role,r.off||r.isInv?"-":"Outbound",d[0],d[1],d[2],d[3]].map(q).join(",")})).join("\n");
@@ -6790,7 +6791,7 @@ function utRevoke(c,r){const key=r.key;
 function utAct(c,act,key){const r=utRows(c).find(x=>x.key===key); if(!r) return;
  const it=utItems(c,r).find(x=>x[0]===act); if(!it||it[2]){render(); return}
  if(act==="role"){render(); modal={kind:"utrole",key,ws:c.id,to:null,ho:{}}; renderModal(); return}
- if(act==="resend"){INVITED[key]="just now"; rmToast(c,`Invite sent again to ${invEsc(r.client?r.email:r.name)}.`,null,"resent an invite"); render(); return}
+ if(act==="resend"){INVITED[key]="just now"; actResent(r.client?r.email:r.name,c.id)/* vB P2 fix12-g3 : G3-16 */; rmToast(c,`Invite sent again to ${invEsc(r.client?r.email:r.name)}.`,null,"resent an invite"); render(); return}
  if(act==="revoke"){utRevoke(c,r); render(); return}
  if(act==="remove"){if(hoRmAsk(c,key)){render(); modal={kind:"horm",key,ws:c.id,to:{}}; renderModal(); return} utRemove(c,key); render()}}   /* vB P2 handover: asks when they own something here. vE E159d: the same Remove as the Members tab */
 function utWire(L){const k=modal&&modal.kind; if(k!=="utrole"&&k!=="horm") return;   /* vB P2 handover: horm, Remove from one workspace */
@@ -7538,7 +7539,8 @@ function ppFitAccess(){document.querySelectorAll(".pp-row .pp-access").forEach(c
   const last=named[named.length-1], nm=(last.querySelector(".pp-chip-n")||last).textContent; let m=cell.querySelector(".pp-chip--more");
   if(!m){m=document.createElement("span"); m.className="pp-chip pp-chip--more u-tip"; m.tabIndex=0; m.title=""; m.setAttribute("data-uwlg",""); m.setAttribute("data-uwmouse",""); m.setAttribute("data-uwtip",""); cell.appendChild(m)}
   const L=[nm].concat((m.getAttribute("data-uwtip")||"").split("\n").filter(Boolean)); m.setAttribute("data-uwtip",L.join("\n")); m.setAttribute("aria-label",L.join("; ")); m.textContent="+"+L.length; last.remove()}})}
-{const _r142=render; render=function(){const o=_r142.apply(this,arguments); try{ppFitAccess()}catch(e){} return o};
+{const _r142=render; render=function(){const o=_r142.apply(this,arguments); try{ppFitAccess()}catch(e){} try{ppMenuUp()}catch(e){} return o};
+ function ppMenuUp(){const m=document.querySelector(".pp-end>.menu"); if(!m) return; const r=m.getBoundingClientRect(), k=m.parentNode.getBoundingClientRect(); if(r.bottom>window.innerHeight-8&&k.top-r.height-4>8){m.style.top="auto"; m.style.bottom="calc(100% + 4px)"}}/* vB P2 fix12-g3 : G3-30 */
  let t142=0; window.addEventListener("resize",()=>{clearTimeout(t142); t142=setTimeout(()=>{if(view&&view.name==="people") render()},150)})}
 function ppAccess(r){
  /* change 345: at most 2 workspace chips, then a +N chip; its tooltip lists the rest (change 266's fixed tooltip).
@@ -7602,6 +7604,7 @@ function vPeople(){
  const ph=on?"Search invites":all?"Search all users":tab==="team"?"Search your team":"Search client users";
  const empty=on?(invN?"No invite matches":"No invites waiting"):PP.ws!=="all"&&!PP.ws.length?"Tick at least one workspace":all?"No one matches":tab==="team"?"No one on your team matches":"No client user matches";   /* vE E125: titles now, no full stop */
  const emptyBlock=q?noneHTML(nrText(PP.q),'<button type="button" class="linkbtn" data-ppclear>Clear search</button>')
+  :(tab==="clients"&&!on&&!clAll.length&&PP.ws==="all")?emptyHTML(ILL.personSm(),"No client users yet","",'<button type="button" class="linkbtn" data-invite="">Invite users</button>',true)/* vB P2 fix12-g3 : G3-24 */
   :on&&!invN?emptyHTML(ILL.personSm(),empty,"Everyone has signed in.","",true):noneHTML(empty);   /* vE E125 */
  return `<div class="wrap pp-wrap">${receiptBar("people")}
   <div class="pp-tb"><div class="pp-tb-f">
@@ -8147,7 +8150,7 @@ function ppToast(text,undo,what){receipt("people",text,undo,what||text);setTimeo
 function wirePP(L){
  const rr=()=>{renderModal()};
  L.querySelectorAll("[data-undo]").forEach(b=>b.onclick=()=>{if(!RECEIPT)return;const u=RECEIPT.undo;clearReceipt();if(u)u();renderModal();render()});
- L.querySelectorAll("[data-ppresend]").forEach(b=>b.onclick=()=>{const k=b.dataset.ppresend,P=PEOPLE[k]; INVITED[(k.indexOf("w:")===0?"":"t:")+k]="just now"; ppToast(`Invite resent${P?" to "+P.email:""}.`,null); rr(); render()});
+ L.querySelectorAll("[data-ppresend]").forEach(b=>b.onclick=()=>{const k=b.dataset.ppresend,P=PEOPLE[k]; actResentKey(k);/* vB P2 fix12-g3 : G3-16 */ INVITED[(k.indexOf("w:")===0?"":"t:")+k]="just now"; ppToast(`Invite resent${P?" to "+P.email:""}.`,null); rr(); render()});
  L.querySelectorAll("[data-pproles]").forEach(b=>b.onclick=()=>{modal={kind:"pproles",back:modal};renderModal()});
  /* invite */
 }
@@ -8695,7 +8698,7 @@ function peopleAct(k,key){
  const r=rowByKey(key); if(!r) return; peopleMenu=null; PP.menu=null;
  if(k==="chrole"){modal={kind:"chrole",key};renderModal();render();return}
  if(k==="assignws"){modal={kind:"assignws",key};renderModal();render();return}
- if(k==="resend"){receipt("people",`Invite resent to ${r.email}.`,null,`resent an invite`);render();return}
+ if(k==="resend"){actResent(r.kind==="team"?r.name:r.email,r.c?r.c.id:null)/* vB P2 fix12-g3 : G3-16 */; receipt("people",`Invite resent to ${r.email}.`,null,`resent an invite`);render();return}
  if(k==="disable"||k==="enable"||k==="delete"){modal={kind:"pconfirm",key,act:k};renderModal();render();return}
 }
 function peopleModalOk(kind){
@@ -10204,7 +10207,7 @@ function vDash(){
   +'<span class="c-a">'+/* vB P2 ws-table-ve: Phase 1's toolbar */(canAddWs()&&!addBlock()/* vB P2 fix-s01 : no disabled button while payment has failed */?''+(addBlock()?'<span class="add-tipw" tabindex="0" data-tip="'+addBlock()+'">':'')/* vB P2 fix-s07: pastdue-paid 4 */+'<button class="shd-button shd-button--primary" id="dashAdd"'+(addBlock()&&wqpOn()?' title="'+addBlock()+'"':'')/* vB P2 review2-admin-home */+(cnxCanConnect()?' data-cnxadd aria-haspopup="menu" aria-expanded="false"':'')+''+(addBlock()?' disabled aria-describedby="addwhy"':'')+'>'+ADD_I+'Add a workspace'+cnxAddLbl()/* vB P2 foundation: H2 */+'</button>'+(addBlock()?'</span>':''):'')+'</span></div>'   /* vE E174 */
   +wsfChips()
   +wsTableOpen()+wsHeadHTML()
-  +'<tbody>'+(pg.from===0?cnxPendRows():"")/* vB P2 foundation: W3 */+(wsAll.slice(pg.from,pg.to).map(c=>homeRow(c)).join("")||'<tr class="ws-none"><td colspan="'+HS_COLS.ws.length/* vB P2 dashboard */+'">'+(cliQ.trim()?noneHTML(nrText(cliQ),'<button type="button" class="linkbtn" data-cliqclr>Clear search</button>'):noneHTML('No workspaces match','<button type="button" class="linkbtn" data-cliclear>Clear</button>'))+'</td></tr>')+'</tbody></table></div>'   /* vE E125 */
+  +'<tbody>'+(pg.from===0?cnxPendRows():"")/* vB P2 foundation: W3 */+(wsAll.slice(pg.from,pg.to).map(c=>homeRow(c)).join("")||(cliQ.trim()&&cnxPendRows()?"":'<tr class="ws-none"><td colspan="'+HS_COLS.ws.length/* vB P2 dashboard */+'">'+(cliQ.trim()?noneHTML(nrText(cliQ),'<button type="button" class="linkbtn" data-cliqclr>Clear search</button>'):(mine.length?noneHTML('No workspaces match','<button type="button" class="linkbtn" data-cliclear>Clear</button>'):noneHTML('You are not on any workspace yet.'))/* vB P2 fix12-g1 : G1-14 */)+'</td></tr>'))+'</tbody></table></div>'   /* vE E125 */
   +wslPager(wsAll.length)
   +'</div>';
  /* single-use: whether or not FLASH_CID matched a row above, it does not
@@ -10289,7 +10292,7 @@ function vDash(){
      Billing. */
   /* change 300: the payment banner sits above the cards */
   :dnHTML()+(()=>{const s=seqAskBanner();return s?'<div class="dn-w">'+s+'</div>':""})()+(()=>{const p=ptlBanner();return p?'<div class="dn-w dn-w--ptl">'+p+'</div>':""})()/* vB P2 portal */+heroCards(mine,tch,rep,items)+'<div class="dwrap dwrap-hero dwrap-hero--full'+wqpCls()/* vB P2 wq-panel */+'">'
-   +'<div class="dmain">'+tableCard+'</div>'+wqpPanel()/* vB P2 wq-panel */
+   +wqpPanel()/* vB P2 fix12-g1 : G1-15, before the table in keyboard order; the grid keeps it in column 2 */+'<div class="dmain">'+tableCard+'</div>'/* vB P2 wq-panel */
   +'</div></div>');
 }
 
@@ -10422,7 +10425,7 @@ document.addEventListener("click",e=>{const t=e.target; if(!t.closest) return;
  const a=t.closest("#bellPop [data-belli]"); if(a){const x=BELL_CUR[+a.dataset.belli]; if(x&&x.ref) bellSeen().add(x.ref); bellSync()}},true);
 /* vB P2 r7-bell end */
 document.addEventListener("click",e=>{const t=e.target; if(!t.closest) return;
- if(t.closest("#bellBtn")){e.stopPropagation(); BELL_OPEN?bellClose():bellOpen(); return}
+ if(t.closest("#bellBtn")){e.stopPropagation(); BELL_OPEN?bellClose():bellOpen(); if(BELL_OPEN&&e.detail===0){const P=el("bellPop"); if(P){P.tabIndex=-1; P.focus({preventScroll:true})}}/* vB P2 fix12-g1 : G1-61 */ return}
  if(BELL_OPEN&&!t.closest("#bellPop")) bellClose()},true);
 document.addEventListener("keydown",e=>{if(e.key==="Escape"&&BELL_OPEN){bellClose(); const b=el("bellBtn"); if(b) b.focus()}});
 {const pg=document.getElementById("page"); if(pg) new MutationObserver(()=>bellSync()).observe(pg,{childList:true})}
@@ -11418,7 +11421,7 @@ function rpFilters(c,D){
  const exp=RP.tab==="seq"
   ?`<button type="button" class="rp-exp${dd==="exp"?" is-open":""}" data-rpdd="exp" aria-haspopup="true" aria-expanded="${dd==="exp"}">${RP_I.dl}Export</button>${dd==="exp"?`<div class="rp-menu rp-menu--exp" role="menu"><button type="button" role="menuitem" class="rp-mi u-tip" data-uwleft data-uwtip="Download a detailed report of all emails sent, including metrics for opens, clicks, and replies for each Prospect" data-rpexport="detailed">Detailed Report</button><button type="button" role="menuitem" class="rp-mi u-tip" data-uwleft data-uwtip="Export the current table view with a breakdown of the data displayed." data-rpexport="table">Table Breakdown</button></div>`:""}`
   :`<button type="button" class="rp-exp" data-rpexport="${RP.tab}">${RP_I.dl}Export</button>`;
- const wsSel=()=>sel("ws",svg("dash")/* vB P2 fix-s16: the rail's Workspaces icon */,acWsLabel(),AC_WSW,acWsMenu()).replace('class="rp-selb','class="rp-selb rp-selb--ws');   /* vB P2 r7-activity */
+ const wsSel=()=>acWsList().length<2?"":/* vB P2 fix12-g4 : G4-09 nothing to choose with one workspace */sel("ws",svg("dash")/* vB P2 fix-s16: the rail's Workspaces icon */,acWsLabel(),AC_WSW,acWsMenu()).replace('class="rp-selb','class="rp-selb rp-selb--ws');   /* vB P2 r7-activity */
  const tail=`${date}<span class="rp-div" aria-hidden="true"></span><div class="rp-sel">${exp}</div>`;
  if(RP.tab==="seq"){
   const draft=RP.seqDraft||RP.seqOff, q=RP.seqQ.trim().toLowerCase(), list=VR.filter(r=>!q||r.name.toLowerCase().indexOf(q)>-1), allOn=VR.every(r=>!draft[r.id]);
@@ -11526,7 +11529,7 @@ function rpTable(id,cols,rows,cell){
  const shown=N>RA_SIZES[0]?sorted.slice((RP.pg-1)*size,RP.pg*size):sorted;
  const th=c=>`<th class="${c[0]==="name"?"rp-pin":""}${c[4]==="l"?" rp-l":c[4]==="r"?" rp-r":""}" style="width:${c[2]}px;min-width:${c[2]}px"><div class="rp-h">${c[3]==="name"||c[5]==="nosort"?`<span>${c[1]}</span>`:`<button type="button" data-rpsort="${id}|${c[0]}" aria-label="Sort by ${c[1]}">${c[1]}${rpSortI(st.col===c[0],st.dir)}</button>`}</div></th>`;
  return `<div class="rp-tw">${id==="seqe"?"":rpColMenu(id,all)}<div class="rp-tl"><div class="rp-ts"><table class="rp-t rp-t--${id}" style="min-width:${cols.reduce((t,c)=>t+c[2],id==="email"?56:id==="seqe"?0:46)}px"><thead><tr>${cols.map(th).join("")}${id==="seqe"?"":`<th class="rp-tgl" style="width:${id==="email"?56:46}px"><button type="button" class="rp-tglb${RP.dd==="cols:"+id?" is-open":""}" aria-label="Columns" aria-haspopup="dialog" aria-expanded="${RP.dd==="cols:"+id}" data-rpdd="cols:${id}">${RP_I.cols}</button></th>`}</tr></thead>
-  <tbody>${sorted.length?shown.map(r=>cell(r,cols)).join(""):`<tr><td class="rp-nodata" colspan="${cols.length+(id==="seqe"?0:1)}" style="height:96px;text-align:center"><span class="rp-c" style="justify-content:center;color:#6B7280">No data found</span></td></tr>`}</tbody></table></div></div>${N>RA_SIZES[0]?`<div class="rp-pg">${pgBar("rp",N,size,RP.pg,pages)}</div>`:""}</div>`;
+  <tbody>${sorted.length?shown.map(r=>cell(r,cols)).join(""):`<tr><td class="rp-nodata" colspan="${cols.length+(id==="seqe"?0:1)}" style="height:96px;text-align:center"><span class="rp-c" style="justify-content:center;color:#6B7280">No data found</span></td></tr>`}</tbody></table></div></div>${N>RA_SIZES[0]?`<div class="rp-pg">${pgBar("rp",N,size,RP.pg,pages).replace(/<div class="ra-pg-c ra-pg-d"><p>Showing[\s\S]*?<p>out of [^<]*<\/p><\/div>\s*<span class="ra-pg-sep"[^>]*><\/span>/,"")}</div>`:""}</div>`;/* vB P2 fix12-g4 : G4-08 */
 }
 const rpTd=(r,c,base)=>{const v=r[c[0]], cls=c[4]==="l"?' class="rp-l"':c[4]==="r"?' class="rp-r"':"";
  if(c[3]==="p") return `<td${cls}><span class="rp-c">${v}&nbsp;<small>(${rpP1(v,r[base])})</small></span></td>`;
@@ -12454,6 +12457,7 @@ function apD(c){
  return (APD[c.id]=d)}
 const apC=()=>ctx==="agency"?AC_ACCT:byId[ctx];   /* vB P2 acct */
 /* ---------- overlay (production's modal on its backdrop) and toast ---------- */
+function apFocusAfter(pre,ix,fb){const L=[...document.querySelectorAll('[data-ap^="'+pre+'|"]')], t=L[Math.min(ix,L.length-1)]||document.querySelector('[data-ap="'+fb+'"]'); if(t) t.focus()}   /* vB P2 fix12-g5 : G5-15 */
 function apOvClose(){const o=document.getElementById("apOv"); if(o) o.remove(); AP.ov=null; document.removeEventListener("keydown",apOvKey,true)}
 function apOvKey(e){if(e.key==="Escape"&&AP.ov){e.stopPropagation(); apOvClose()}   /* vB P2 fix3-O1 */}
 function apOv(html,o){apOvClose(); AP.ov=Object.assign({},o||{}); const d=document.createElement("div"); d.id="apOv"; d.className="apov apx"; d.setAttribute("role","dialog"); d.setAttribute("aria-modal","true");
@@ -12527,9 +12531,9 @@ function apAct(el,c){const v=el.getAttribute("data-ap")||"", n=v.split("|")[0], 
   if(AP.ov.tok){ if(n==="close"){apOvClose(); return}
    if(n==="copy"){apCopy(AP.tok); apToast("API key copied to clipboard"); return}
    if(n==="eye"){const x=ov.querySelector("input"), sh=x.type==="password"; x.type=sh?"text":"password"; el.textContent=sh?"":""; return} return}
-  if(AP.ov.rev){ const t=apBtn(el); if(t==="close"){apOvClose(); return} if(t==="Delete"){const ix=AP.ov.i, k=d.keys[ix]; apOvClose(); if(k){d.keys.splice(ix,1); render(); apToast("Your API key has been deleted")} return} return}
+  if(AP.ov.rev){ const t=apBtn(el); if(t==="close"){apOvClose(); return} if(t==="Delete"){const ix=AP.ov.i, k=d.keys[ix]; apOvClose(); if(k){d.keys.splice(ix,1); render(); apToast("Your API key has been deleted"); apFocusAfter("keydel",ix,"keynew")/* vB P2 fix12-g5 : G5-15 */} return} return}
   if(AP.ov.renew){ const t=apBtn(el); if(t==="close"){apOv(AP_F["mcp-s5g"],{w:576,mcp:5}); return} if(t==="Renew"){const k=d.keys.find(x=>x.label==="MCP - Custom Integration"), rc=k?(k.reach==="all"?"all":Array.isArray(k.reach)?k.reach.slice():null):null; if(c&&c.acct){AC.reach=rc; AC.selErr=false; apOv(AP_F["mcp-s5"],{w:576,mcp:5,acSeeded:1})} else apOv(AP_F["mcp-s5"],{w:576,mcp:5}); return} return}   /* vB P2 fix2-s18b */
-  if(AP.ov.disc){ const t=apBtn(el); if(t==="close"){apOvClose(); return} if(t==="Disconnect"){d.mcp.splice(AP.ov.i,1); apOvClose(); render(); apToast("MCP session disconnected successfully."); return} return}
+  if(AP.ov.disc){ const t=apBtn(el); if(t==="close"){apOvClose(); return} if(t==="Disconnect"){const mx=AP.ov.i; d.mcp.splice(mx,1); apOvClose(); render(); apToast("MCP session disconnected successfully."); apFocusAfter("disc",mx,"setup");/* vB P2 fix12-g5 : G5-15 */ return} return}
   if(AP.ov.mcp!=null){ const t=(el.textContent||"").trim();
    if(n==="close"){apOvClose(); return}
    if(n==="tc"){apOv(AP_F["mcp-s"+i],{w:576,mcp:+i}); return}
@@ -12545,7 +12549,7 @@ function apAct(el,c){const v=el.getAttribute("data-ap")||"", n=v.split("|")[0], 
     if(/Verify and Connect/.test(t)){const k=ov.querySelector("input"); if(!k||!k.value.trim()){if(k) k.focus(); return} d.li[AP.ov.slug]={by:apWho(c)}; apOvClose(); render(); return}
     apFlash(el,"Opens outside this prototype"); return} return}
   if(AP.ov.lid){ if(n==="mb"){const t=(el.textContent||"").trim(); if(t==="Cancel"||t==="\ueb53"){apOvClose(); return} if(t==="Disconnect"){delete d.li[AP.ov.slug]; AP.integ={}; apOvClose(); render()} return} return}
-  if(AP.ov.hdel){ const t=apBtn(el); if(t==="close"){apOvClose(); return} if(t==="Delete"){d.hooks.splice(AP.ov.i,1); apOvClose(); render(); apToast("Webhook has been deleted successfully"); return} return}
+  if(AP.ov.hdel){ const t=apBtn(el); if(t==="close"){apOvClose(); return} if(t==="Delete"){const hx=AP.ov.i; d.hooks.splice(hx,1); apOvClose(); render(); apToast("Webhook has been deleted successfully"); apFocusAfter("menu",hx,"add");/* vB P2 fix12-g5 : G5-15 */ return} return}
   return}
  /* the page */
  if(AP.menu&&n!=="item"){apMenuClose()}
@@ -12824,12 +12828,19 @@ function acSelItems(opts){if(!acMulti()) return opts.map(w=>`<li class="${w.id==
  const all=AC.reach==="all", on=id=>all||(Array.isArray(AC.reach)&&AC.reach.indexOf(id)>-1), cb=c=>`<input type="checkbox" class="ac-cb" tabindex="-1" aria-hidden="true"${c?" checked":""}>`;
  return `<li class="axi4 ac-mo ac-mo--all" role="option" aria-selected="${all}" tabindex="0" data-acopt="all">${cb(all)}<span class="ac-mt"><span class="axx">All workspaces</span><span class="ac-ms">Includes workspaces added later</span></span></li>`
   +opts.map(w=>`<li class="axi4 ac-mo" role="option" aria-selected="${on(w.id)}" tabindex="0" data-acopt="${w.id}">${cb(on(w.id))}<span class="axx">${acAmp(w.name)}</span></li>`).join("")}
-function acSelOpen(box,opts){acSelClose(); const b=box.getBoundingClientRect(), m=document.createElement("div"); m.id="acSelDd"; m.className="apx"; m.setAttribute("role","listbox"); if(acMulti()) m.setAttribute("aria-multiselectable","true");
+function acSelOpen(box,opts){const was=!!document.getElementById("acSelDd"); acSelClose(); if(!was) AC.selQ="";/* vB P2 fix12-g5 : G5-10 the search survives a tick (the list re-opens), not a new open */ const b=box.getBoundingClientRect(), m=document.createElement("div"); m.id="acSelDd"; m.className="apx"; m.setAttribute("role","listbox"); if(acMulti()) m.setAttribute("aria-multiselectable","true");
  m.innerHTML=`<div class="axi5 ac-dd${acMulti()?" ac-dd--multi":""}" style="width:${Math.round(b.width)}px!important"><div class="axhz"><div class="axi0"><div class="axi1"><ul class="axi2">${acSelItems(opts)}</ul></div></div></div></div>`;
  const er=box.nextElementSibling&&box.nextElementSibling.classList.contains("ac-selerr")?box.nextElementSibling:null;   /* vB P2 fix3-O1 */
  if(box.closest("#apOv")){const mb=parseFloat(getComputedStyle(box).marginBottom)||0; m.style.cssText="position:static;width:100%;margin:"+(2-mb)+"px 0 "+mb+"px"; m.querySelector(".axi1").style.setProperty("max-height",(acMulti()?271:252)+"px","important"); (er||box).insertAdjacentElement("afterend",m)}else{document.body.appendChild(m); apPlace(m,()=>b.left,()=>(er?er.getBoundingClientRect().bottom:b.bottom)+2,1300)}   /* vB P2 r5-api-activity */
  box.setAttribute("aria-expanded","true"); AC.selBox=box; AC.selOpts=opts;
- const f=m.querySelector('[aria-selected="true"]')||m.querySelector("[data-acopt]"); if(f) f.focus({preventScroll:true})}
+ const f=m.querySelector('[aria-selected="true"]')||m.querySelector("[data-acopt]"); if(f) f.focus({preventScroll:true}); acSelSearch(m,opts)/* vB P2 fix12-g5 : G5-10 */}
+/* vB P2 fix12-g5 : G5-10 search field above a list of more than 20 workspaces; the list scrolls beneath it */
+function acSelFilter(m){const q=(AC.selQ||"").trim().toLowerCase(); let n=0; m.querySelectorAll("[data-acopt]").forEach(li=>{const hit=!q||(li.dataset.acopt!=="all"&&li.textContent.toLowerCase().indexOf(q)>-1); li.hidden=!hit; if(hit) n++}); const z=m.querySelector(".ac-none"); if(z) z.hidden=n>0}
+function acSelSearch(m,opts){if(opts.length<=20) return; const sc=m.querySelector(".axi1"), ul=m.querySelector("ul.axi2"); if(!sc||!ul) return; m.querySelector(".ac-dd").classList.add("ac-dd--q");
+ const q=document.createElement("div"); q.className="ac-ddq"; q.innerHTML='<input type="text" placeholder="Search workspaces" aria-label="Search workspaces" autocomplete="off">'; const i=q.firstChild; i.value=AC.selQ||"";
+ const z=document.createElement("li"); z.className="ac-none"; z.hidden=true; z.textContent="No workspaces match."; ul.appendChild(z);
+ sc.insertBefore(q,sc.firstChild); i.addEventListener("input",()=>{AC.selQ=i.value; acSelFilter(m)}); acSelFilter(m); i.focus({preventScroll:true}); setTimeout(()=>{if(document.body.contains(i)&&document.activeElement!==i) i.focus({preventScroll:true})},0)}
+document.addEventListener("click",e=>{const t=e.target.closest&&e.target.closest("[data-aclmore]"); if(!t) return; e.preventDefault(); AP.logN=(AP.logN||25)+25; render()});   /* vB P2 fix12-g5 : G5-08 */
 function acSelClose(){const m=document.getElementById("acSelDd"); if(m) m.remove(); if(AC.selBox) AC.selBox.setAttribute("aria-expanded","false")}
 function acSelPick(id){
  if(acMulti()){const opts=AC.selOpts||acSelOpts(), ids=AC.reach==="all"?opts.map(w=>w.id):(Array.isArray(AC.reach)?AC.reach.slice():[]);
@@ -12848,7 +12859,7 @@ window.addEventListener("click",e=>{const o=e.target.closest&&e.target.closest("
 /* on window: ahead of apiset's document listener, which reads a click inside the key form as Create */
 window.addEventListener("keydown",e=>{const m=document.getElementById("acSelDd"), t=e.target;
  if(m&&(e.key==="Escape"||(e.key==="Tab"&&acMulti()))){if(e.key==="Escape") e.stopPropagation(); acSelClose(); const b=document.querySelector("[data-acsel]"); if(b&&e.key==="Escape") b.focus(); return}
- if(m&&(e.key==="ArrowDown"||e.key==="ArrowUp")){e.preventDefault(); const L=[...m.querySelectorAll("[data-acopt]")], i=L.indexOf(document.activeElement); const n=L[Math.max(0,Math.min(L.length-1,i+(e.key==="ArrowDown"?1:-1)))]; if(n) n.focus(); return}
+ if(m&&(e.key==="ArrowDown"||e.key==="ArrowUp")){e.preventDefault(); const L=[...m.querySelectorAll("[data-acopt]:not([hidden])")], i=L.indexOf(document.activeElement); const n=L[Math.max(0,Math.min(L.length-1,i+(e.key==="ArrowDown"?1:-1)))]; if(n) n.focus(); return}
  if((e.key==="Enter"||e.key===" ")&&t&&t.matches&&t.matches("[data-acopt]")){e.preventDefault(); e.stopPropagation(); const mu=acMulti(); acSelPick(t.dataset.acopt); if(!mu){const b=document.querySelector("[data-acsel]"); if(b) b.focus()} return}
  if((e.key==="Enter"||e.key===" "||e.key==="ArrowDown")&&t&&t.matches&&t.matches("[data-acsel]")){e.preventDefault(); e.stopPropagation(); acSelOpen(t,AC.selOpts||acSelOpts())}},true);
 document.addEventListener("input",e=>{const i=e.target; if(!i||!i.matches||!i.matches("#apOv input")||!AP.ov||!AP.ov.cr) return; const l=document.querySelector("#apOv .ax2d"); if(!l) return; l.remove(); const b=i.closest(".ax2c"); if(b) ["top","right","bottom","left"].forEach(x=>b.style.setProperty("border-"+x+"-color","rgb(217, 217, 217)","important"))});   /* vB P2 r5-api-activity */
@@ -13159,7 +13170,8 @@ function s18Json(o){const out=[]; (function w(v,ind,key,last){const pad="  ".rep
   else out.push(`<span class="axgr"><span class="ax1">${pad}</span>${k}${typeof v==="string"?`<span class="axfz">${apEsc(JSON.stringify(v))}</span>`:`<span class="ax1">${v}</span>`}<span class="ax1">${c}\n</span></span>`)})(o,0,null,true); return out.join("")}
 apLogsFrag=function(c){const d=apD(c), w=d.hooks[AP.hook.id], A=s18Logs(w), L=A.filter(x=>AP.logF==="all"||(AP.logF==="success")===!!x[3]); if(AP.logSel>=L.length) AP.logSel=0; const cur=L[AP.logSel];
  const T=apTpl("hook-logs:lrow"), TF=apTpl("hook-logs-f:lrow"), dot=h=>h.replace('<div class="axhe"></div>','<div class="axhe" role="img" aria-label="Succeeded" title="Succeeded"></div>').replace('<div class="axhh"></div>','<div class="axhh" role="img" aria-label="Failed" title="Failed"></div>');
- const rows=L.map((x,i)=>{const sel=i===AP.logSel, t=x[3]?(sel?T[0]:T[1]):(sel?TF[2]:T[2]); return dot(apFill(t.replace(/data-ap="lrow\|@@I@@"/,'data-ap="lrow|'+i+'"'),{E:x[1],T:x[2]}))}).join("");
+ const _lk=AP.hook.id+"|"+AP.logF; if(AP.logNk!==_lk){AP.logNk=_lk; AP.logN=25}   /* vB P2 fix12-g5 : G5-08 */
+ const rows=L.slice(0,AP.logN).map((x,i)=>{const sel=i===AP.logSel, t=x[3]?(sel?T[0]:T[1]):(sel?TF[2]:T[2]); return dot(apFill(t.replace(/data-ap="lrow\|@@I@@"/,'data-ap="lrow|'+i+'"'),{E:x[1],T:x[2]}))}).join("")+(L.length>AP.logN?'<button type="button" class="shd-button shd-button--secondary ac-lmore" data-aclmore>Load More</button>':"");
  let prev=cur?apFill(apTpl(cur[3]?"hook-logs:prev":"hook-logs-f:prev")[0],{E:cur[1]}):"";
  if(cur){prev=prev.replace(/(<h1 class="axh8">Request<\/h1>[\s\S]*?<code class="axgq">)[\s\S]*?(<\/code>)/,(m,a,b)=>a+s18Json(s18Req(cur[1],w))+b);
   if(!cur[3]) prev=prev.replace('<div class="axbh"><div class="ax1"><svg','<div class="axbh"><div class="ax1" data-ap="retry" role="button" tabindex="0" aria-label="Resend" title="Resend"><svg')}
@@ -13208,7 +13220,7 @@ const _s18SelOpen=acSelOpen;
 acSelOpen=function(box,opts){const b=box.getBoundingClientRect(); _s18SelOpen(box,opts); const m=document.getElementById("acSelDd"); if(!m) return; const ov=box.closest("#apOv");
  const er2=box.nextElementSibling&&box.nextElementSibling.classList.contains("ac-selerr")?box.nextElementSibling:null;   /* vB P2 fix3-O1 */
  if(ov){m.style.cssText="position:fixed;left:"+Math.round(b.left)+"px;top:"+Math.round((er2?er2.getBoundingClientRect().bottom:b.bottom)+2)+"px;width:"+Math.round(b.width)+"px;margin:0;z-index:1300"; ov.appendChild(m)}
- if(acMulti()){const ct=m.querySelector(".axi1"), its=[...m.querySelectorAll("[data-acopt]")]; if(ct&&its.length>6){ct.style.setProperty("max-height","none","important"); const a=its[5].getBoundingClientRect(), t=ct.getBoundingClientRect(); ct.style.setProperty("max-height",Math.round(a.top-t.top+a.height/2)+"px","important")}}};
+ if(acMulti()){const ct=m.querySelector(".axi1"), its=[...m.querySelectorAll("[data-acopt]:not([hidden])")]/* vB P2 fix12-g5 : G5-10 */; if(ct&&its.length>6){ct.style.setProperty("max-height","none","important"); const a=its[5].getBoundingClientRect(), t=ct.getBoundingClientRect(); ct.style.setProperty("max-height",Math.round(a.top-t.top+a.height/2)+"px","important")}}};
 const _s18SelItems=acSelItems;
 acSelItems=function(opts){if(!acMulti()) return _s18SelItems(opts); const all=AC.reach==="all"&&!acScope()/* vB P2 fix8-admin-keys */, on=id=>all||(Array.isArray(AC.reach)&&AC.reach.indexOf(id)>-1), cb=c=>`<input type="checkbox" class="ac-cb" tabindex="-1" aria-hidden="true"${c?" checked":""}>`;
  return (acScope()?"":`<li class="axi4 ac-mo ac-mo--all" role="option" aria-selected="${all}" tabindex="0" data-acopt="all">${cb(all)}<span class="ac-mt"><span class="axx">All workspaces</span><span class="ac-ms">Includes workspaces added later</span></span></li>`)
@@ -13385,7 +13397,7 @@ function ptlMore(){const r=rng("ptl42"), team=["priya","sam","dev","mira","tariq
    users:Array.from({length:cu},(x,j)=>[(j?"ops":"owner")+"@"+dom,"Viewer",first[(i+j)%first.length]+" "+name.split(" ")[0]]),
    q:PTL_Q(e,Math.round(e/6/100)*100,100,150,20),u:PTL_Q(idle?0:Math.round(e*.25),idle?0:Math.round(e/12/100)*100,idle?0:40,idle?0:50,idle?0:5),
    seqs:Array.from({length:sq},(x,j)=>["Outbound","Partners","Renewals","Referrals","Events","Win-back"][j]+", "+name.split(" ")[0])})})}
-const PTL={on:false,hide:false,pick:{},done:{}};   /* vB P2 portal: on = this account has portal accounts linked; pick = the ticks a person changed; done = brought in */
+const PTL={on:false,hide:false,pick:{},done:{},pg:1,sz:25/* vB P2 fix13-state : G5-25 */};   /* vB P2 portal: on = this account has portal accounts linked; pick = the ticks a person changed; done = brought in */
 const ptlActive=a=>a.idle?0:Math.ceil(a.seq*.55);   /* growSequences' share of Active sequences; an idle account has none */
 const ptlBusy=a=>a.s30>0||ptlActive(a)>0;   /* starts ticked: a send in the last 30 days or an Active sequence */
 /* active first, then the rest, each A to Z */
@@ -13397,25 +13409,36 @@ const ptlShow=()=>ptlAvail()&&!PTL.hide;   /* Account Owners only, as Add a work
 function ptlSeedOn(n42){if(PTL.on) return; PTL.on=true; if(n42) ptlMore()}
 function ptlBanner(){if(!ptlShow()) return ""; const n=ptlLeft().length;
  return `<div class="msg dn-req ptl-ban" role="status"><span class="dn-req-t"><strong>${f(n)} Agency Portal account${n===1?"":"s"}</strong> can become ${n===1?"a workspace":"workspaces"}.</span><button type="button" class="shd-button shd-button--secondary dn-req-go" data-ptlopen>${n===1?"Bring in account":"Bring in accounts"}</button><button type="button" class="ubtn ptl-x" data-ptlhide aria-label="Close"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg></button></div>`}
-function ptlOpen(){const L=ptlLeft(); if(!L.length) return; PTL.pick={}; PTL.q="";   /* each review starts from the default ticks */ modal={kind:"cnxportal"}; renderModal()}
+function ptlOpen(){const L=ptlLeft(); if(!L.length) return; PTL.pick={}; PTL.q=""; PTL.pg=1; PTL.sz=25;/* vB P2 fix13-state */   /* each review starts from the default ticks */ modal={kind:"cnxportal"}; renderModal()}
 const ptlTeamFaces=a=>{const T=ppTeam(), on=r=>T.filter(t=>t.role===r&&a.team.indexOf(t.k)>-1), l=on("Member").concat(on("Admin"),T.filter(t=>t.role==="Owner")).map(t=>({ini:t.initials,disabled:t.disabled}));   /* the Workspaces list's own Your team cell: initials, Account Owners included */
  return l.length?'<span class="wsp-grp">'+wsFaces(l,AGENCY.colour).replace(/ data-pnopen="[^"]*" role="button" tabindex="0" aria-label="Open ([^"]*)"/g,' aria-label="$1"')+'</span>':'<span class="cs">–</span>'};   /* vB P2 fix2-s20 */
 const ptlVis=()=>{const q=(PTL.q||"").trim().toLowerCase(), L=ptlLeft(); return q?L.filter(a=>(a.name+" "+a.email).toLowerCase().indexOf(q)>-1):L};   /* a search box past 20 accounts */
+/* vB P2 fix13-state : G5-25, the review list pages at 25 with the shared bar (hidden at 25 or fewer); ticks live in PTL.pick, so they cross pages */
+const ptlPg=A=>{const n=Math.max(1,Math.ceil(A.length/PTL.sz)); PTL.pg=Math.min(Math.max(1,PTL.pg||1),n); return {p:PTL.pg,n,from:(PTL.pg-1)*PTL.sz,to:Math.min(A.length,PTL.pg*PTL.sz)}};
+const ptlPageRows=()=>{const A=ptlVis(), g=ptlPg(A); return A.slice(g.from,g.to)};
 function ptlModalHTML(){if(!modal||modal.kind!=="cnxportal") return "";
- const L=ptlLeft(), T=ptlTicked(), V=ptlVis(), TV=V.filter(ptlOn), all=V.length>0&&TV.length===V.length, some=TV.length>0&&!all, idle=V.filter(a=>!ptlBusy(a)).length;
+ const L=ptlLeft(), T=ptlTicked(), VA=ptlVis(), g=ptlPg(VA), V=VA.slice(g.from,g.to), TV=V.filter(ptlOn), all=V.length>0&&TV.length===V.length, some=TV.length>0&&!all, idle=VA.filter(a=>!ptlBusy(a)).length, pgd=VA.length>RA_SIZES[0], TA=VA.filter(ptlOn).length;/* vB P2 fix13-state */
  let divided=false;
  const rows=(V.length?V.map(a=>{const on=ptlOn(a), dv=!ptlBusy(a)&&!divided?(divided=true,`<tr class="ptl-div"><td colspan="5">Nothing sent in 30 days (${f(idle)})</td></tr>`):"";
   return dv+`<tr><td class="ptl-ck"><input type="checkbox" class="ptl-cb" id="ptlcb-${a.id}" data-ptlpick="${a.id}"${on?" checked":""}></td>
    <td><label class="ptl-acc" for="ptlcb-${a.id}">${av(a,32)}<span class="ptl-nm"><span class="ptl-n">${a.name}</span><span class="ptl-e">${a.email}</span></span></label></td>
-   <td data-nofocus>${ptlTeamFaces(a)}</td><td class="ar tnum">${f(a.users.length)}</td><td class="ar tnum">${f(ptlActive(a))}</td></tr>`}).join(""):`<tr class="ptl-none"><td colspan="5">No accounts match.</td></tr>`);
+   <td data-nofocus>${ptlTeamFaces(a)}</td><td class="ar tnum">${f(a.users.length)}</td><td class="ar tnum">${f(ptlActive(a))}</td></tr>`}).join(""):`<tr class="ptl-none"><td colspan="5">No accounts match.<button type="button" class="linkbtn" data-ptlclr>Clear search</button></td></tr>`);
  const n=T.length, go=n?`Bring in ${f(n)} account${n===1?"":"s"}`:L.length===1?"Bring in account":"Bring in accounts";
- return card(L.length===1?"Bring in Agency Portal account":`Bring in Agency Portal accounts (${f(L.length)})`,`${L.length>20?`<div class="ptl-sq"><div class="search">${srchI}<input type="text" id="ptlQ" placeholder="Search accounts" aria-label="Search accounts" autocomplete="off" value="${String(PTL.q||"").replace(/&/g,"&amp;").replace(/"/g,"&quot;")}"></div><span class="ptl-tk tnum" id="ptlTk" role="status">${f(T.length)} of ${f(L.length)} ticked</span></div>`/* vB P2 fix9-portal : G5-20, the true count of ticked accounts sits on the search row, whatever the search hides */:""}<div class="ptl-tw"><table class="ptl-t">
+ return card(L.length===1?"Bring in Agency Portal account":`Bring in Agency Portal accounts (${f(L.length)})`,`${L.length>20?`<div class="ptl-sq"><div class="search">${srchI}<input type="text" id="ptlQ" placeholder="Search accounts" aria-label="Search accounts" autocomplete="off" value="${String(PTL.q||"").replace(/&/g,"&amp;").replace(/"/g,"&quot;")}"></div><span class="ptl-tkw"><span class="ptl-tk tnum" id="ptlTk" role="status">${f(T.length)} of ${f(L.length)} ticked</span>${pgd&&TA<VA.length?`<button type="button" class="linkbtn" data-ptlevery>Select all ${f(VA.length)}</button>`:""}${pgd&&T.length?`<button type="button" class="linkbtn" data-ptlnone>Clear all</button>`:""}</span></div>`/* vB P2 fix9-portal : G5-20, the true count of ticked accounts sits on the search row, whatever the search hides */:""}<div class="ptl-tw"><table class="ptl-t">
    <thead><tr><th class="ptl-ck"><input type="checkbox" class="ptl-cb" data-ptlall aria-label="Select all"${V.length?"":" disabled"}${all?" checked":""}${some?' data-mixed="1"':""}></th><th>Account</th><th>Your team</th><th class="ar">Client users</th><th class="ar">Active sequences</th></tr></thead>
-   <tbody>${rows}</tbody></table></div>`,
-  `<p class="ptl-say" id="ptlSay">${L.length===1?"The account becomes a workspace and keeps its limits. Its client users sign in as before, as Viewers. This can\u2019t be undone.":"Ticked accounts become workspaces and keep their limits. Their client users sign in as before, as Viewers. This can\u2019t be undone."/* vB P2 fix3-L4 : E028, E089 */}</p><button class="shd-button shd-button--tertiary" data-mclose>Cancel</button><button class="shd-button shd-button--primary" data-ptlgo aria-describedby="ptlSay"${!n?" disabled":""}>${go}</button>`,"ptl-m"+(L.length>20?" ptl-m--s":""))}
+   <tbody>${rows}</tbody></table></div>${pgd?pgBar("ptl",VA.length,PTL.sz,g.p,g.n):""}`,
+  `<p class="ptl-say" id="ptlSay">${L.length===1?"The account becomes a workspace and keeps its limits. Its client users sign in as before, as Viewers. This can\u2019t be undone.":"Ticked accounts become workspaces and keep their limits. Their client users sign in as before, as Viewers. This can\u2019t be undone."/* vB P2 fix3-L4 : E028, E089 */}</p><button class="shd-button shd-button--tertiary" data-mclose>Cancel</button><button class="shd-button shd-button--primary" data-ptlgo aria-describedby="ptlSay"${!n?" disabled":""}>${go}</button>`,"ptl-m"+(L.length>20?" ptl-m--s":"")+(L.length>RA_SIZES[0]?" ptl-m--p":"")/* vB P2 fix13-state */)}
 function ptlWire(L){if(!modal||modal.kind!=="cnxportal") return;
- const all=L.querySelector("[data-ptlall]"); if(all){all.indeterminate=!!all.dataset.mixed; all.onchange=()=>{ptlVis().forEach(a=>{PTL.pick[a.id]=all.checked}); ptlRe("[data-ptlall]")}}   /* vB P2 fix-s20 */
+ const all=L.querySelector("[data-ptlall]"); if(all){all.indeterminate=!!all.dataset.mixed; all.onchange=()=>{ptlPageRows().forEach(a=>{PTL.pick[a.id]=all.checked})/* vB P2 fix13-state : only this page, as Email Accounts */; ptlRe("[data-ptlall]")}}   /* vB P2 fix-s20 */
  L.querySelectorAll("[data-ptlpick]").forEach(cb=>cb.onchange=()=>{PTL.pick[cb.dataset.ptlpick]=cb.checked; ptlRe(`[data-ptlpick="${cb.dataset.ptlpick}"]`)});
+ {const top=()=>{const w=L.querySelector(".ptl-tw"); if(w) w.scrollTop=0};   /* vB P2 fix13-state : G5-25 */
+  L.querySelectorAll("[data-ptlpg]").forEach(b=>b.onclick=()=>{PTL.pg=+b.dataset.ptlpg; renderModal(); const w=document.querySelector(".ptl-m .ptl-tw"); if(w) w.scrollTop=0});
+  const ev=L.querySelector("[data-ptlevery]"); if(ev) ev.onclick=()=>{ptlVis().forEach(a=>{PTL.pick[a.id]=true}); ptlRe("[data-ptlnone]")};
+  const nn=L.querySelector("[data-ptlnone]"); if(nn) nn.onclick=()=>{ptlLeft().forEach(a=>{PTL.pick[a.id]=false}); ptlRe("[data-ptlevery]")};
+  wireDD(document,"ptlSize",v=>{if(v){PTL.sz=+v; PTL.pg=1; renderModal(); const w=document.querySelector(".ptl-m .ptl-tw"); if(w) w.scrollTop=0}});
+  const gf=L.querySelector("#ptlGo"); if(gf) gf.onsubmit=e=>{e.preventDefault(); const i=L.querySelector("#ptlGoIn"), n=Number(i.value), max=Number(i.max);
+   if(!Number.isInteger(n)||n<1||n>max){i.classList.add("is-err"); return} PTL.pg=n; renderModal(); const w=document.querySelector(".ptl-m .ptl-tw"); if(w) w.scrollTop=0};
+  const gi=L.querySelector("#ptlGoIn"); if(gi) gi.oninput=()=>gi.classList.remove("is-err")}
  const go=L.querySelector("[data-ptlgo]"); if(go) go.onclick=()=>{const T=ptlTicked(); if(!T.length) return; modal=null; renderModal(); ptlBring(T); render()}}
 /* re-render in place and keep focus on the control that changed (the body keeps its scroll) */
 function ptlRe(sel){const SC=()=>document.querySelector(".ptl-m--s .ptl-tw")||document.querySelector(".ptl-m .modal-b"), b=SC(), y=b?b.scrollTop:0; renderModal(); const nb=SC(); if(nb) nb.scrollTop=y; const x=document.querySelector(".ptl-m "+sel); if(x) x.focus({preventScroll:true})}
@@ -13437,7 +13460,8 @@ function ptlBring(T){T.forEach(ptlMake); const n=T.length;
  receipt("dash",ptlToast(T),null,`brought in ${n} Agency Portal account${n===1?"":"s"}`); renderToast()}
 document.addEventListener("click",e=>{const b=e.target.closest&&e.target.closest("[data-ptlopen]"); if(b){e.preventDefault(); ptlOpen()}
  const x=e.target.closest&&e.target.closest("[data-ptlhide]"); if(x){e.preventDefault(); PTL.hide=true; render()}});   /* vB P2 fix-s20 */
-document.addEventListener("input",e=>{if(e.target.id!=="ptlQ"||!modal||modal.kind!=="cnxportal") return; const v=e.target.value; PTL.q=v; renderModal(); const i=el("ptlQ"); if(i){i.focus(); i.setSelectionRange(v.length,v.length)}});   /* vB P2 fix-s20 */
+document.addEventListener("click",e=>{const t=e.target.closest&&e.target.closest("[data-ptlclr]"); if(!t||!modal||modal.kind!=="cnxportal") return; e.preventDefault(); PTL.q=""; PTL.pg=1/* vB P2 fix13-state */; renderModal(); const i=el("ptlQ"); if(i) i.focus()});   /* vB P2 fix12-g5 : G5-24 */
+document.addEventListener("input",e=>{if(e.target.id!=="ptlQ"||!modal||modal.kind!=="cnxportal") return; const v=e.target.value; PTL.q=v; PTL.pg=1/* vB P2 fix13-state */; renderModal(); const i=el("ptlQ"); if(i){i.focus(); i.setSelectionRange(v.length,v.length)}});   /* vB P2 fix-s20 */
 /* ── review states ── */
 const PTL_STATES=[["portal-banner","Banner on Workspaces"],["portal-review","Review: idle account unticked at the bottom"],["portal-untick","Review, one more unticked"],
  ["portal-42","Review with 42 accounts"],["portal-done","Five brought in, banner for the idle one"],["portal-partial","Four in, banner for the rest"],
@@ -13541,7 +13565,7 @@ function p2sPage(scope,c){
  /* one stem in every state, the count is every workspace on the account, disabled ones included (they take the value too), as the Workspaces card counts them */
  /* vB P2 review-mail-settings: no count on the line (an Account Admin's Workspaces card counts fewer workspaces; the confirm still names the count). Inside a workspace the line names its subject, the locked rows, because most rows there are not locked. An Account Admin reads who sets them, the same words at both levels */
  P2S.tip="Locked"; const ownerNm=PEOPLE.owner.name+", Account Owner", other="Other settings are inside each workspace.";
- const exN=p2sEx(), scp=exN.length?"Set for "+f(p2sNc())+" of "+f(N)+" workspaces. "+exN.join(" and ")+(exN.length>1?" set their own":" sets its own")+" Lead Finder and Prospects settings.":"Set for all workspaces.";   /* vB P2 fix2-s19 */
+ const exN=p2sEx(), scp=exN.length?"Set for "+f(p2sNc())+" of "+f(N)+" workspaces. "+(exN.length>1?f(exN.length)+" connected workspaces set their own":"1 connected workspace sets its own")/* vB P2 fix12-g5 : G5-17 */+" Lead Finder and Prospects settings.":"Set for all workspaces.";   /* vB P2 fix2-s19 */
  P2S.nolock=acc&&!own;
  const note=acc&&own?`<div class="p2s-note" data-p2snote>${scp} ${other}</div>`
   :acc?`<div class="p2s-note" data-p2snote>${P2S_I.lock}<span>${scp.replace("workspaces.","workspaces by "+ownerNm+".")} ${other}</span></div>`
@@ -13848,7 +13872,7 @@ function eaVisible(){return eaPageOf(eaSorted(eaRows().filter(eaMatch)))}
 function eaPage(){
  if(eaWs()){if(EA.sc!==eaWs().id){Object.assign(EA,{sc:eaWs().id,page:1,q:"",f:{ws:[],esp:[],tag:[],seq:[],st:[],by:[]},sort:null,sel:{},menu:null})}}
  const nF=Object.entries(EA.f).filter(([k,v])=>v.length&&!(eaWs()&&k==="ws")).length;   /* vB P2 fix-s22: entering a workspace starts the list clean */   /* production's filter-count-badge: how many filters are on */
- const all=eaRows(), L=all.filter(eaMatch), nCols=eaCols().length, nSel=Object.keys(EA.sel).filter(k=>EA.sel[k]).length;   /* vB P2 ea-production */
+ const all=eaRows(), L=all.filter(eaMatch), nCols=eaCols().length, nSel=(()=>{const ok=new Set(L.map(x=>x.k)); Object.keys(EA.sel).forEach(k=>{if(!ok.has(k)) delete EA.sel[k]}); return Object.keys(EA.sel).filter(k=>EA.sel[k]).length})();/* vB P2 fix12-g4 : G4-11 a row that left the list leaves the selection */   /* vB P2 ea-production */
  const tool=`<div class="ea-acts"><div class="ea-acts-l">
    <form class="ea-srch" role="search" onsubmit="return false"><span class="ea-srch-i">${EA_I.search}</span><input type="text" id="eaQ" placeholder="Search" aria-label="Search email accounts" autocomplete="off" value="${eaEsc(EA.q)}">${EA.q?`<button type="button" class="ea-srch-x" data-eaqx aria-label="Clear search"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" aria-hidden="true"><circle cx="8" cy="8" r="6"/><path d="m6 6 4 4m0-4-4 4"/></svg></button>`:""}</form>
    <span class="ea-fw"><button type="button" class="ea-ic ea-ic--f" data-eafilter aria-label="Filters${nF?", "+nF+" applied":""}" title="Filters">${EA_I.filter}</button>${nF?`<span class="ea-fcnt" aria-hidden="true">${nF}</span>`:""}</span>
@@ -13903,9 +13927,10 @@ function eaConfirm(kind,x){
   <div class="ea-mdl-f"><button type="button" class="ea-bt ea-bt--o" data-eamdlx>Cancel</button><button type="button" class="ea-bt ea-bt--d" data-eamdlok="${eaEsc(x.k)}">Yes</button></div></div>`;
  const d=apOv(html,{w:450,focus:false}); d.setAttribute("aria-labelledby","eaMdlT"); EA.mdl={kind,k:x.k};
  const dl=d.querySelector(".ea-mdl"); if(dl){dl.setAttribute("tabindex","-1"); setTimeout(()=>dl.focus({preventScroll:true}),30)}}
-function eaConfirmOk(k){const M=EA.mdl, x=eaRow(k); apOvClose(); EA.mdl=null; if(!M||!x) return;
- if(M.kind==="disc"){x.m[1]="Disconnected"; delete EA.paused[k]; eaRe(); eaToast("Email account disconnected successfully"); actLog("mail_disconnected",x.w.id,{addr:x.a})/* vB P2 activity */}
- else {const i=x.w.mailboxes.indexOf(x.m); if(i>-1) x.w.mailboxes.splice(i,1); delete EA.sel[k]; if(EA.def[x.w.id]===x.a) delete EA.def[x.w.id]; eaRe(); eaToast("Email account deleted successfully"); actLog("mail_deleted",x.w.id,{addr:x.a})/* vB P2 activity */}}
+function eaFocusRow(ks){for(const k of ks){if(!k) continue; const b=document.querySelector(`[data-eamenu="${CSS.escape(k)}"]`); if(b){b.focus({preventScroll:true}); return}} const q=el("eaQ"); if(q) q.focus({preventScroll:true})}/* vB P2 fix12-g4 : G4-12 focus returns to the row, or the next one, or Search */
+function eaConfirmOk(k){const M=EA.mdl, x=eaRow(k); const V0=eaVisible(), i0=V0.findIndex(y=>y.k===k), nb0=(V0[i0+1]||V0[i0-1]||{}).k; apOvClose(); EA.mdl=null; if(!M||!x) return;
+ if(M.kind==="disc"){x.m[1]="Disconnected"; delete EA.paused[k]; eaRe(); eaFocusRow([k,nb0]); eaToast("Email account disconnected successfully"); actLog("mail_disconnected",x.w.id,{addr:x.a})/* vB P2 activity */}
+ else {const i=x.w.mailboxes.indexOf(x.m); if(i>-1) x.w.mailboxes.splice(i,1); delete EA.sel[k]; if(EA.def[x.w.id]===x.a) delete EA.def[x.w.id]; eaRe(); eaFocusRow([nb0]); eaToast("Email account deleted successfully"); actLog("mail_deleted",x.w.id,{addr:x.a})/* vB P2 activity */}}
 
 /* ---------- Add Email Account: production's button opens its add page inside one workspace, so here it first asks which workspace, in
    production's own modal (the Create API Key dialog vB P2 acct uses for the same question), then lands on that workspace's Email Accounts,
@@ -13920,7 +13945,7 @@ function eaAddHTML(){const O=acSelOpts(), cur=O.find(w=>w.id===EA.addWs), err=EA
   ${open?`<div class="ea-ms-dd ea-ms-dd--s" role="listbox">${L.length?L.map(w=>`<div class="ea-mo${w.id===EA.addWs?" is-on":""}" role="option" tabindex="-1" aria-selected="${w.id===EA.addWs}" data-eaaddopt="${eaEsc(w.id)}"><span class="ea-mo-t">${eaEsc(w.name)}</span></div>`).join(""):`<div class="ea-mo ea-mo--none">No options</div>`}</div>`:""}`}
 function eaAddPaint(focus){const h=document.querySelector("#apOv .ea-addfw"); if(!h) return; h.innerHTML=eaAddHTML();
  if(focus==="q"){const i=el("eaAddQ"); if(i){i.focus(); i.setSelectionRange(i.value.length,i.value.length)}} else if(focus==="ctl"){const c=h.querySelector("[data-eaaddsel]"); if(c) c.focus()}}
-function eaAddOpen(){eaClose(); const O=acSelOpts(), f=EA.f.ws; EA.addWs=O.length===1?O[0].id:(f.length===1&&O.some(w=>w.id===f[0])?f[0]:null); EA.addDd=false; EA.addQ=""; EA.addErr=false;   /* the one workspace the list is filtered to (or the only one) starts picked */
+function eaAddOpen(){eaClose(); const O=acSelOpts(), f=EA.f.ws; if(O.length===1){EA.addWs=O[0].id; eaAddGo(); return}/* vB P2 fix12-g4 : G4-16 one workspace: straight to its add page */ EA.addWs=O.length===1?O[0].id:(f.length===1&&O.some(w=>w.id===f[0])?f[0]:null); EA.addDd=false; EA.addQ=""; EA.addErr=false;   /* the one workspace the list is filtered to (or the only one) starts picked */
  const html=AP_F["keys-create"].replace("Create API Key","Add Email Account").replace(/<div class="ax22">[\s\S]*?<\/div>/,"")
   .replace(/<span class="ax23">[\s\S]*?<input[^>]*><\/span>/,`<div class="ac-fw ea-addfw">${eaAddHTML()}</div>`)
   .replace(' data-ap="form"',"").replace('type="button" data-ap="close"','type="button" data-eamdlx').replace('type="submit" data-ap="submit">Create','type="button" data-eaaddgo>Continue');
@@ -13995,7 +14020,7 @@ document.addEventListener("click",e=>{const t=e.target;
  if(t.closest("[data-eafilter]")){eaDrawerOpen(); return}
  const fl=t.closest("[data-eaflash]"); if(fl){if(!fl.disabled) flash(fl,"Not in this prototype"); return}
  const pgb=t.closest("[data-eapg]"); if(pgb){if(pgb.disabled) return; EA.page=+pgb.dataset.eapg; eaRe(); const s=el("eaScroll"); if(s) s.scrollTop=0; const b=document.querySelector(`[data-eapg="${EA.page}"]`); if(b) b.focus(); return}
- const so=t.closest("[data-easort]"); if(so){const k=so.dataset.easort, S=EA.sort; EA.page=1; EA.sort=!S||S.col!==k?{col:k,dir:"desc"}:S.dir==="desc"?{col:k,dir:"asc"}:null; eaRe(); const b=document.querySelector(`[data-easort="${k}"]`); if(b) b.focus(); return}
+ const so=t.closest("[data-easort]"); if(so){const k=so.dataset.easort, S=EA.sort; EA.page=1; EA.sel={};/* vB P2 fix12-g4 : G4-05 sort clears the selection, as production (email-accounts-table.tsx:89-93) */ EA.sort=!S||S.col!==k?{col:k,dir:"desc"}:S.dir==="desc"?{col:k,dir:"asc"}:null; eaRe(); const b=document.querySelector(`[data-easort="${k}"]`); if(b) b.focus(); return}
  const sw=t.closest("[data-easw]"); if(sw){const x=eaRow(sw.dataset.easw); if(!x||!eaMayConn(x)) return; if(x.st==="on") eaSetSt(x.k,false); else if(x.st==="pause") eaSetSt(x.k,true); else eaOpenWs(x.k); return}
  const op=t.closest("[data-eaopen]"); if(op){eaOpenWs(op.dataset.eaopen); return}
  const mb=t.closest("[data-eamenu]"); if(mb){e.stopPropagation(); if(EA.menu===mb.dataset.eamenu){eaClose(); mb.setAttribute("aria-expanded","false"); return} eaMenuOpen(mb,mb.dataset.eamenu,e.detail===0); return}
@@ -14005,6 +14030,7 @@ document.addEventListener("change",e=>{const t=e.target; if(!eaOn()||!t.closest|
  if(t.dataset.easel!=null){if(t.checked) EA.sel[t.dataset.easel]=1; else delete EA.sel[t.dataset.easel]; eaRe(); return}
  if(t.dataset.easelall!=null){const L=eaVisible(); if(t.checked) L.forEach(x=>{EA.sel[x.k]=1}); else L.forEach(x=>{delete EA.sel[x.k]})/* vB P2 fix9-mail : G4-01 only this page's rows leave the selection */; eaRe()}});
 document.addEventListener("input",e=>{const t=e.target;
+ if(t.id==="eaGo"){t.classList.remove("is-err"); t.removeAttribute("aria-invalid"); return}/* vB P2 fix12-g4 : G4-06 */
  if(t.id==="eaAddQ"){EA.addQ=t.value; EA.addDd=true; eaAddPaint("q"); return}   /* vB P2 fix-s14 */
  if(t.id==="eaQ"){EA.q=t.value; EA.page=1; EA.sel={};   /* vB P2 ea-production */   /* production clears the selection when the list changes */ const pos=t.selectionStart; eaRe(); const i=el("eaQ"); if(i){i.focus(); i.setSelectionRange(pos,pos)} return}
  if(t.id==="eaDdQ"){EA.ddq=t.value; eaDrawerPaint(true)}});
@@ -14026,7 +14052,7 @@ document.addEventListener("keydown",e=>{const t=e.target;
   if(t.matches("[data-eaaddopt]")){if(e.key==="Enter"||e.key===" "){e.preventDefault(); e.stopPropagation(); t.click(); return}
    if(e.key==="ArrowDown"||e.key==="ArrowUp"){e.preventDefault(); const L=opts(), n=L[Math.max(0,Math.min(L.length-1,L.indexOf(t)+(e.key==="ArrowDown"?1:-1)))]; if(n) n.focus(); return}}}
  const m=el("eaMenu"); if(m&&(e.key==="ArrowDown"||e.key==="ArrowUp")){e.preventDefault(); const L=[...m.querySelectorAll(".ea-mi")], i=L.indexOf(document.activeElement); const n=i<0?L[e.key==="ArrowDown"?0:L.length-1]:L[(i+(e.key==="ArrowDown"?1:-1)+L.length)%L.length]; if(n) n.focus(); return}
- if(e.key==="Enter"&&t&&t.id==="eaGo"){e.preventDefault(); const L=eaRows().filter(eaMatch), P=eaPages(L.length), v=parseInt(t.value,10); EA.page=v>=1&&v<=P?v:EA.page; eaRe(); const i=el("eaGo"); if(i){i.focus(); i.select()} return}
+ if(e.key==="Enter"&&t&&t.id==="eaGo"){e.preventDefault(); const L=eaRows().filter(eaMatch), P=eaPages(L.length), v=Number(t.value.trim()); if(!(Number.isInteger(v)&&v>=1&&v<=P)){t.classList.add("is-err"); t.setAttribute("aria-invalid","true"); return}/* vB P2 fix12-g4 : G4-06 not a page: red box, no jump, same as Analytics */ EA.page=v; eaRe(); const i=el("eaGo"); if(i){i.focus(); i.select()} return}
  if((e.key==="Enter"||e.key===" ")&&t&&t.matches){
   if(t.matches(".ea-mi")){e.preventDefault(); eaAct(t.dataset.eaact,t.dataset.eak); return}
   if(t.matches("[data-eaopen]")&&eaOn()){e.preventDefault(); eaOpenWs(t.dataset.eaopen); return}
@@ -14089,7 +14115,8 @@ const cnxpAsked=c=>{const d=CNXP.ren[c.id]; if(!d) return false; const n=CYCLE.d
 const wqLive=c=>c&&!c.disabled&&!c.deletedOn&&!c.acct;
 /* one sentence per usage row, in Usage & limits' and the bell's words */
 const wqT=t=>t.replace(/\b(\d{1,2}):(\d{2})\b(?! ?[AP]M)/,(m,h,mi)=>String((+h)%12||12).padStart(2,"0")+":"+mi+(+h<12?" AM":" PM"));   /* vB P2 fix2-s02 */   /* production's getRelativeDate time, hh:mm a, as the bell writes it */
-function wqUseText(c,y,still){const R=RES[y.k], cp=c&&c.cnOwn&&c.cnOwn.lapsed&&R.rows[c.id]?R.rows[c.id].cap:y.cap;/* vB P2 fix10-demo : "All 0 used" on a live own plan */   /* vB P2 fix3-O4 : E002 */
+function wqUseText(c,y,still){let t=wqUseText0(c,y,still); t=t.replace(/^All 1 (.+?)s used/,"The 1 $1 is used")/* vB P2 fix12-g1 : G1-30 */.replace("inbox placement tests","Inbox Radar tests")/* vB P2 fix12-g1 : G1-44 */; return t}
+function wqUseText0(c,y,still){const R=RES[y.k], cp=c&&c.cnOwn&&c.cnOwn.lapsed&&R.rows[c.id]?R.rows[c.id].cap:y.cap;/* vB P2 fix10-demo : "All 0 used" on a live own plan */   /* vB P2 fix3-O4 : E002 */
  if(y.out&&y.k==="sends") return grace()?`All ${f(cp)} emails used.`:`All ${f(cp)} emails used, so sending paused ${wqDay1(c)}.`;   /* vB P2 fix2-s02 */   /* while payment has failed sending stopped everywhere on that day; no workspace stop time of its own */
  if(y.out&&y.k==="lead_finder"){return `All ${f(cp)} ${dnRes(y.k)} used, so searches stopped ${wqDay1(c)}.`}   /* vB P2 fix-s02 */   /* vB P2 fix2-s02 */
  if(y.out&&y.k==="ai") return `All ${f(cp)} ${dnRes(y.k)} used, so AI writing stopped ${wqDay1(c)}.`;   /* vB P2 fix2-s02 */
@@ -14098,7 +14125,7 @@ function wqUseText(c,y,still){const R=RES[y.k], cp=c&&c.cnOwn&&c.cnOwn.lapsed&&R
 const wqDay1=c=>{/* vB P2 fix8-copy : today, yesterday or the date, never "on 12 minutes ago" */ const l=String(hm(c).last||"today").toLowerCase(), m=/^(\d+)\s*(minute|min|hour|day|week|month)s?( ago)?$/.exec(l);
  if(!m) return dnLast(c).replace(/ at .*$/,"")/* vB P2 fix3-O3 : E161, the day only */; if(m[2]==="minute"||m[2]==="min"||m[2]==="hour") return "today"; const n=+m[1]*(m[2]==="week"?7:m[2]==="month"?30:1); if(n<=1) return "yesterday"; const x=new Date(2026,8,9-n); return "on "+x.getDate()+" "+["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"][x.getMonth()]+(x.getFullYear()!==2026?" "+x.getFullYear():"")};
 const wqAgo=d=>{const n=CYCLE.day-parseInt(d,10); return n<=0?"today":n===1?"yesterday":n+" days ago"};
-function wqOwnAsk(short){const o=Object.values(PEOPLE).filter(p=>p.role==="Owner"&&!p.disabled&&!p.invited).map(p=>p.name), fn=o.map(n=>n.split(" ")[0]), nm=short&&new Set(fn).size===fn.length?fn:o/* vB P2 fix3-O3 : E057, first names keep the row on one line */; return o.length?`Ask ${nm.length>1?nm.join(" or "):nm[0]} to update the card.`/* vB P2 fix2-s02 */:"Ask an Account Owner to update the card."}
+function wqOwnAsk(short){const o=Object.values(PEOPLE).filter(p=>p.role==="Owner"&&!p.disabled&&!p.invited).map(p=>p.name), fn=o.map(n=>n.split(" ")[0]), nm=short&&new Set(fn).size===fn.length?fn:o/* vB P2 fix3-O3 : E057, first names keep the row on one line */; return o.length&&o.length<=2/* vB P2 fix12-g1 : G1-16, G1-37 */?`Ask ${nm.length>1?nm.join(" or "):nm[0]} to update the card.`/* vB P2 fix2-s02 */:"Ask an Account Owner to update the card."}
 const wqBellUnread=()=>{try{return bellItems().filter(bellUnread).length>0}catch(e){return false}}
 function wqItems(){if(asClient) return []; const out=[], add=o=>out.push(o);
  /* payment failed: the banner's sentence. D5: an Account Admin gets the row too, with who can fix it where the button would be */
@@ -14126,7 +14153,7 @@ function wqItems(){if(asClient) return []; const out=[], add=o=>out.push(o);
   add({t:0,ws:c,txt:`${m[0]} disconnected${dnDiscAge(m[0])?" "+dnDiscAge(m[0]):""}, so nothing sends from it.`,btn:"Connect",aria:"connect "+m[0],go:`mbx|${c.id}|${m[0]}`})})});
  /* decisions: a client's ask for credits, a launch ask (seqAskBanner). D2: a Collaborator's email account is a bell event (dnItems) and the
     Agency Portal accounts stay on the Workspaces banner (ptlBanner); neither is a row */
- if(canI("limits")) CNXP.asks.forEach(a=>{const c=byId[a.ws]; if(!c||myClients().indexOf(c)<0) return;
+ if(canI("limits")) CNXP.asks.forEach(a=>{const c=byId[a.ws]; if(!c||c.disabled/* vB P2 fix12-g1 : G1-34 */||myClients().indexOf(c)<0) return;
   add({t:2,ws:c,txt:a.sent?`${cnxEsc(a.by)} asked ${wqOn(a.sent)} for ${f(a.n)} ${RES[a.k].label}.`:`${cnxEsc(a.by)} asks for ${f(a.n)} ${RES[a.k].label}.`,btn:"Review ask"/* vB P2 fix2-s02: it opens the ask, with Decline and Raise limit */,aria:"review ask for "+dnRes(a.k),go:"cnx|cred|"+c.id})});
  myClients().filter(c=>wqLive(c)&&agencyFull(c)).forEach(c=>(c.sequences||[]).forEach(s=>{if(s.state==="Draft"&&s.ask)
   add({t:2,ws:c,txt:s.ask.sent?`${cnxEsc(s.ask.by)} asked ${wqOn(s.ask.sent)} to launch \u201C${cnxEsc(s.name)}\u201D.`:`${cnxEsc(s.ask.by)} asks you to launch \u201C${cnxEsc(s.name)}\u201D.`/* vB P2 fix2-s02 */,btn:"Review sequence",aria:"review "+s.name,seq:c.id+"|"+s.name})}));
@@ -14216,6 +14243,7 @@ const ACT_K={
  user_removed:["users","red","userX",1,(a,w)=>`${a.who} was removed from ${w||"the account"}`],
  user_disabled:["users","red","userX",1,(a,w)=>`${a.who} was disabled${w?" in "+w:""}`],
  user_enabled:["users","green","userCheck",1,(a,w)=>`${a.who} was enabled${w?" in "+w:""}`],
+ invite_resent:["users","blue","userPlus",1,(a,w)=>`${actPoss(a.who)} invite${w?" to "+w:""} was resent`],/* vB P2 fix12-g3 : G3-16 */
  invite_revoked:["users","red","userX",1,(a,w)=>`${actPoss(a.who)} invite to ${w||"your team"} was revoked`],
  owner_made:["users","blue","userCheck",0,a=>`${actPoss(a.who)} role was changed${a.from?" from "+a.from:""} to Account Owner`],/* vB P2 fix-s17 */
  owner_removed:["users","red","userX",0,a=>`${actPoss(a.who)} Account Owner role was removed`],
@@ -14267,6 +14295,8 @@ function actSay(e,noBy,one,rec){const K=ACT_K[e.k]||ACT_K.note, a={}; Object.key
  return r.replace(new RegExp(" (invited|added) to "+x+"(?= as| by|$)")," $1").replace(new RegExp(" from "+x+"(?=\\s|$)"),"").replace(new RegExp("invite to "+x+" was"),"invite was").replace(new RegExp(" (in|for) "+x+"(?=[\\s:]|$)"),"")}   /* noBy: a user's own panel does not end every line with their name */
 /* ---------- the store: newest first ---------- */
 let ACT=null, ACT_ON=false, ACT_SEQ=0;
+function actResent(who,cid){logAct(cid||null,who+"'s invite resent")}   /* vB P2 fix12-g3 : G3-16 */
+function actResentKey(k){k=String(k); if(k.indexOf("w:")===0){const i=k.indexOf("|"); actResent(k.slice(i+1),k.slice(2,i))} else {const P=PEOPLE[k]; actResent(P?P.name:k)}}
 function actAdd(e){e.id="act"+(++ACT_SEQ); if(e.ws&&byId[e.ws]) e.wn=byId[e.ws].name; return e}
 /* a real action writes its entry at once: key, workspace id (null for the account), values, actor (the signed-in person unless given) */
 const ACT_T0=Date.now(), actNow=()=>new Date(2026,8,CYCLE.day,18,0,0,0).getTime()+(Date.now()-ACT_T0);   /* vB P2 r3-activity; r5 clock pin: 6 pm on the demo day plus time since load, so seeds never cross midnight */
@@ -14377,6 +14407,7 @@ const ACT_RULES=[
  [/^Invited (.+) as (?:an? )?(.+)$/,m=>["user_invited",{who:m[1],role:m[2]}]],
  [/^(.+)'s (\d+ (?:API keys?|MCP connections?|webhooks?)(?:(?:, | and )\d+ (?:API keys?|MCP connections?|webhooks?))*) handed to (.+)$/,m=>["handover",{who:m[1],to:m[3],what:m[2]}]],/* vB P2 r7-keys; vB P2 fix-s12 : counts by kind */
  [/^(.+)'s records handed to (.+)$/,m=>["handover",{who:m[1],to:m[2]}]],
+ [/^(.+)'s invite resent$/,m=>["invite_resent",{who:m[1]}]],/* vB P2 fix12-g3 : G3-16 */
  [/^(.+)'s invite revoked$/,m=>["invite_revoked",{who:m[1]}]],
  [/^(.+?)'s (?:role|level) (?:set|changed) to (.+)$/,m=>["user_role",{who:m[1],to:m[2]}]],
  [/^(.+) moved to your team as (?:an? )?(.+)$/,m=>["user_moved",{who:m[1],dest:"your team",role:m[2]}]],
@@ -14433,9 +14464,10 @@ function actRows(surf,skipTy){const S=ACTV[surf]; let L=actScope(surf);/* vB P2 
  if(S.ty&&!skipTy) L=L.filter(e=>S.ty.indexOf(actType(e))>-1);
  if(S.q) L=L.filter(e=>actPlain(e).indexOf(S.q.toLowerCase().replace(/[\u2018\u2019]/g,"'"))>-1)/* vB P2 r7-activity */;
  return L}
+function actWsGone(surf){const seen={}, L=[]; actScope(surf).forEach(e=>{if(e.ws&&e.wn&&!byId[e.ws]&&!seen[e.ws]){seen[e.ws]=1; L.push([e.ws,String(e.wn).replace(/ \(Your workspace\)$/,""),"Deleted"])}}); return L.sort((a,b)=>a[1].localeCompare(b[1]))}   /* vB P2 fix12-g3 : G3-48 */
 function actOpts(surf,kind){
  if(kind==="ty") return ACT_TYPES.filter(t=>t[0]!=="billing"||canI("billing"));/* vB P2 fix-s17 */
- if(kind==="ws") return [["acct","Account"]].concat(actWsAll().map(c=>[c.id,String(c.name).replace(/ \(Your workspace\)$/,"")/* vB P2 fix2-s17 */,!!c.disabled/* vB P2 fix3-L6 : E164 */]));
+ if(kind==="ws") return [["acct","Account"]].concat(actWsAll().map(c=>[c.id,String(c.name).replace(/ \(Your workspace\)$/,"")/* vB P2 fix2-s17 */,c.deletedOn?"Deleted":!!c.disabled/* vB P2 fix3-L6 : E164 ; vB P2 fix12-g3 : G3-47 */])).concat(actWsGone(surf));
  let team=Object.keys(PEOPLE).map(k=>PEOPLE[k].name); try{team=ppTeam().map(r=>r.name)}catch(x){}/* vB P2 fix2-s17 */   /* the Users page order */
  let every=null; try{every=ppTeam().map(r=>r.name).concat(ppClientsMerged().map(r=>r.email))}catch(x){}
  let gone=new Set(); try{const cur=new Set(ppTeam().map(r=>r.name).concat(ppClientsMerged().map(r=>r.email))); gone=new Set(actScope(surf).filter(e=>e.k==="user_removed"&&e.a&&e.a.who&&!cur.has(e.a.who)).map(e=>e.a.who))}catch(x){}/* vB P2 fix9-users : G3-46 */
@@ -14453,9 +14485,9 @@ function actDD(surf,kind){const op=ACTV.open&&ACTV.open.surf===surf&&ACTV.open.k
  let menu="";
  if(op){const dr=op.draft, all=O.every(o=>dr[o[0]]), none=!O.some(o=>dr[o[0]]);/* vB P2 fix2-s17 */
   menu=`<div class="act-menu" role="dialog" aria-label="${ACT_FL[kind][2]}">${kind==="ty"?"":`<div class="act-ms">${ACT_SRCH}<input type="text" data-actq placeholder="Search" aria-label="Search ${ACT_FL[kind][1]}" autocomplete="off"></div>`}
-   <ul class="act-ml">${O.map(o=>`<li><label class="act-mo"><input type="checkbox" class="act-cb" data-actopt="${q(o[0])}"${dr[o[0]]?" checked":""}><span>${actE(o[1])}</span>${o[2]?`<span class="ac-dis">${o[2]===true?"Disabled":o[2]}</span>`:""}</label></li>`).join("")}</ul>
+   <ul class="act-ml">${O.map(o=>`<li><label class="act-mo"><input type="checkbox" class="act-cb" data-actopt="${q(o[0])}"${dr[o[0]]?" checked":""}><span>${actE(o[1])}</span>${o[2]?`<span class="ac-dis">${o[2]===true?"Disabled":o[2]}</span>`:""}</label></li>`).join("")}</ul><p class="act-nr" hidden></p>
    <div class="act-mf"><label><input type="checkbox" class="act-cb" data-actall${all?" checked":""}>Select All</label><button type="button" class="act-apply" data-actapply${none?" disabled":""}>Apply</button></div></div>`}
- return `<div class="act-sel"><button type="button" class="act-fb${op?" is-open":""}" data-actdd="${surf}|${kind}" aria-haspopup="dialog" aria-expanded="${!!op}"><span>${actE(actLabel(surf,kind))}</span>${ACT_CHEV(!!op)}</button>${menu}</div>`}
+ return `<div class="act-sel"><button type="button" class="act-fb${op?" is-open":""}" data-actdd="${surf}|${kind}" title="${q(actLabel(surf,kind))}" aria-haspopup="dialog" aria-expanded="${!!op}"><span>${actE(actLabel(surf,kind))}</span>${ACT_CHEV(!!op)}</button>${menu}</div>`}
 function actOpen(surf,kind){const sel=ACTV[surf][kind], dr={}; actOpts(surf,kind).forEach(o=>{dr[o[0]]=!sel||sel.indexOf(o[0])>-1}); ACTV.open={surf,kind,draft:dr}}
 function actLogHTML(surf){const S=ACTV[surf], all=actRows(surf), L=surf!=="pn"?(g=>all.slice(g.from,g.to))(actPgOf(all,surf))/* vB P2 act-pager */:all.slice(0,S.n), filt=!!(S.ws||S.by||S.ty||S.date||S.q), onlyQ=!!S.q&&!(S.ws||S.by||S.ty||S.date)/* vB P2 r7-activity */;
  if(!all.length) return `<div class="act-log" data-actlog="${surf}">${surf==="pn"?'<p class="pn-line">No activity yet.</p>':filt?noneHTML(onlyQ?"No activity matches your search":"No activity matches these filters",`<button type="button" class="linkbtn" data-actclear="${surf}">${onlyQ?"Clear search":"Clear filters"}</button>`):'<p class="act-none">No activity yet</p>'}</div>`;
@@ -14465,11 +14497,12 @@ function actLogHTML(surf){const S=ACTV[surf], all=actRows(surf), L=surf!=="pn"?(
 const actPgOf=(all,surf)=>{const S=ACTV[surf||"page"], n=Math.max(1,Math.ceil(all.length/S.sz)); S.pg=Math.min(Math.max(1,S.pg||1),n); return {p:S.pg,n,from:(S.pg-1)*S.sz,to:Math.min(all.length,S.pg*S.sz)}};   /* vB P2 act-pager */
 /* the same bar as the Workspaces list (pgBar), hidden while everything fits on the smallest page */
 function actPager(surf){surf=surf||"page"; const all=actRows(surf); if(all.length<=RA_SIZES[0]) return ""; const g=actPgOf(all,surf); return pgBar("act",all.length,ACTV[surf].sz,g.p,g.n)}/* vB P2 r7-activity */   /* vB P2 act-pager */
+function actFocusFirst(){const r=document.querySelector(".act-log .act-row"); if(r){r.tabIndex=-1; r.focus({preventScroll:true})}}/* vB P2 fix12-g3 : G3-44 */
 function actPgWire(surf){const q=s=>document.querySelectorAll(s), S=ACTV[typeof surf==="string"?surf:"page"]/* vB P2 r7-activity */, top=()=>{const t=document.querySelector(".act-tb"); if(t) t.scrollIntoView({block:"start"})};   /* vB P2 act-pager */
- q("[data-actpg]").forEach(b=>b.onclick=()=>{S.pg=+b.dataset.actpg; render(); top()});
- wireDD(document,"actSize",v=>{if(v){S.sz=+v; S.pg=1; render(); top()}});
+ q("[data-actpg]").forEach(b=>b.onclick=()=>{S.pg=+b.dataset.actpg; render(); top(); actFocusFirst()/* vB P2 fix12-g3 : G3-44 */});
+ wireDD(document,"actSize",v=>{if(v){S.sz=+v; S.pg=1; render(); top(); actFocusFirst()/* vB P2 fix12-g3 : G3-44 */}});
  const go=el("actGo"); if(go) go.onsubmit=e=>{e.preventDefault(); const i=el("actGoIn"), n=Number(i.value), max=Number(i.max);
-  if(!Number.isInteger(n)||n<1||n>max){i.classList.add("is-err");return} S.pg=n; render(); top()};
+  if(!Number.isInteger(n)||n<1||n>max){i.classList.add("is-err");return} S.pg=n; render(); top(); actFocusFirst()/* vB P2 fix12-g3 : G3-44 */};
  const gi=el("actGoIn"); if(gi) gi.oninput=()=>gi.classList.remove("is-err")}
 /* ═══ vB P2 r7-activity: Activity search, export and links ═══
    Hitesh, 4 Dec 2026 (round 7): the Admin Panel's Activity gets production's list-page Search (Enter searches, the cross clears) and
@@ -14478,7 +14511,7 @@ function actPgWire(surf){const q=s=>document.querySelectorAll(s), S=ACTV[typeof 
 const actPlain=e=>actSay(e,false,null).replace(/<[^>]*>/g,"").replace(/&lt;/g,"<").replace(/&gt;/g,">").replace(/&amp;/g,"&").replace(/[\u2018\u2019]/g,"'").toLowerCase()/* vB P2 r4-apos: a typed apostrophe finds a curly one */;
 /* what was done to the person: their role changed, their invite or account changed, their records handed over */
 function actAlt(n){try{const r=ppClientsMerged().find(x=>x.email===n); return r&&r.name&&r.name!==n?r.name:null}catch(x){return null}}/* vB P2 fix-s17 */
-function actAbout(e,S){const w=e.a&&e.a.who; if(!w||!/^(user_|invite_revoked|owner_|handover)/.test(e.k)) return false;
+function actAbout(e,S){const w=e.a&&e.a.who; if(!w||!/^(user_|invite_re|owner_|handover)/.test(e.k)) return false;
  const l=String(w).toLowerCase(); return l===String(S.who).toLowerCase()||(!!S.alt&&l===String(S.alt).toLowerCase())}
 /* the entry's sentence with each affected item that still exists as a link: a workspace, a person, an account API key or webhook */
 function actLinks(e,h){const a=e.a||{}, T=[]; const cur=view&&view.name==="record"&&tab==="activity"?view.id:null;/* vB P2 fix3-L4 : E118 */
@@ -14518,7 +14551,7 @@ function actPage(){setTimeout(actFill,0); setTimeout(actPgWire,0);   /* vB P2 ac
 function actRecTab(c){const S=ACTV.rec; if(S.id!==c.id){Object.assign(S,{id:c.id,by:null,ty:null,n:20,pg:1,date:null,q:""}/* vB P2 r7-activity */); if(ACTV.open&&ACTV.open.surf==="rec") ACTV.open=null} setTimeout(actFill,0); setTimeout(()=>actPgWire("rec"),0);   /* vB P2 r7-activity */
  return `<div class="act-recw"><div class="act-tb">${actSearch("rec")}${actDD("rec","by")}${actDD("rec","ty")}${actDate("rec")}${actExport("rec")}</div><section class="act-card">${actLogHTML("rec")}</section>${actPager("rec")}</div>`/* vB P2 fix3-L6 : E117 */}
 /* a user's panel on Users: what they did and when they signed in. Sign-ins live here now, not in a Users column */
-function actPnHTML(p){if(typeof acUsersOn==="function"&&!acUsersOn()&&view.name!=="activity") return "";/* vB P2 fix-s17 */ const S=ACTV.pn, who=p.kind==="client"?p.email:p.name; if(S.who!==who) Object.assign(S,{who,n:5});/* vB P2 fix6-pn : latest 5 */ S.alt=p.name/* vB P2 r7-activity */; setTimeout(actFill,0);
+function actPnHTML(p){/* vB P2 fix12-g3 : G3-21 : every surface, not only Users and Activity */ const S=ACTV.pn, who=p.kind==="client"?p.email:p.name; if(S.who!==who) Object.assign(S,{who,n:5});/* vB P2 fix6-pn : latest 5 */ S.alt=p.name/* vB P2 r7-activity */; setTimeout(actFill,0);
  return `<div class="pn-sec">Activity</div><div class="act-pn">${actLogHTML("pn")}${actRows("pn").length>5?`<button type="button" class="linkbtn pn-actall" data-pnactall>View all activity</button>`:""}</div>`}/* vB P2 fix6-pn */
 /* more entries as the reader nears the end of the list, as production's ActivityLog (100px from the bottom) */
 function actMore(surf){if(surf==="pn") return false;/* vB P2 fix6-pn : no endless list in the panel */ const S=ACTV[surf], box=document.querySelector(`[data-actlog="${surf}"]`); if(!box||actRows(surf).length<=S.n) return false; S.n+=20; box.outerHTML=actLogHTML(surf); return true}
@@ -14540,7 +14573,7 @@ document.addEventListener("click",e=>{const t=e.target; if(!t||!t.closest) retur
   const b=document.querySelector(`[data-actdd="${dd.dataset.actdd}"]`); if(b) b.focus({preventScroll:true}); return}
  if(t.closest("[data-actapply]")&&ACTV.open){const o=ACTV.open, O=actOpts(o.surf,o.kind), on=O.filter(x=>o.draft[x[0]]).map(x=>x[0]); if(!on.length) return;
   ACTV[o.surf][o.kind]=on.length===O.length?null:on; ACTV[o.surf].n=20; ACTV[o.surf].pg=1/* vB P2 act-pager */; ACTV.open=null; render(); const b=document.querySelector(`[data-actdd="${o.surf}|${o.kind}"]`); if(b) b.focus({preventScroll:true}); return}
- const cl=t.closest("[data-actclear]"); if(cl){const S=ACTV[cl.dataset.actclear]; S.ws=S.by=S.ty=S.date=null; S.q=""/* vB P2 r7-activity */; S.n=20; S.pg=1/* vB P2 act-pager */; ACTV.open=null; render(); return}
+ const cl=t.closest("[data-actclear]"); if(cl){const S=ACTV[cl.dataset.actclear]; S.ws=S.by=S.ty=S.date=null; S.q=""/* vB P2 r7-activity */; S.n=20; S.pg=1/* vB P2 act-pager */; ACTV.open=null; render(); {const sq=el("actQ"); if(sq) sq.focus({preventScroll:true})}/* vB P2 fix12-g3 : G3-44 */ return}
  if(ACTV.open&&!t.closest(".act-menu")){ACTV.open=null; render()}});
 document.addEventListener("change",e=>{const t=e.target; if(!ACTV.open||!t||!t.closest) return; const m=t.closest(".act-menu"); if(!m) return;
  const dr=ACTV.open.draft, O=actOpts(ACTV.open.surf,ACTV.open.kind);
@@ -14548,7 +14581,7 @@ document.addEventListener("change",e=>{const t=e.target; if(!ACTV.open||!t||!t.c
  else if(t.dataset.actall!=null){O.forEach(o=>{dr[o[0]]=t.checked}); m.querySelectorAll("[data-actopt]").forEach(c=>{c.checked=t.checked})}
  {const al=m.querySelector("[data-actall]"); if(al) al.checked=O.every(o=>dr[o[0]])} m.querySelector("[data-actapply]").disabled=!O.some(o=>dr[o[0]])});
 document.addEventListener("input",e=>{const t=e.target; if(!t||!t.dataset||t.dataset.actq==null) return; const q=t.value.trim().toLowerCase();
- t.closest(".act-menu").querySelectorAll(".act-ml li").forEach(li=>{li.hidden=!!q&&li.textContent.toLowerCase().indexOf(q)<0})});
+ {let n=0; t.closest(".act-menu").querySelectorAll(".act-ml li").forEach(li=>{li.hidden=!!q&&li.textContent.toLowerCase().indexOf(q)<0; if(!li.hidden) n++}); const nr=t.closest(".act-menu").querySelector(".act-nr"); if(nr){nr.hidden=!q||n>0; nr.textContent=nrText(t.value)}}});/* vB P2 fix12-g3 : G3-52 */
 document.addEventListener("keydown",e=>{if(e.key==="Escape"&&ACTV.open){const o=ACTV.open; ACTV.open=null; e.stopPropagation(); render(); const b=document.querySelector(`[data-actdd="${o.surf}|${o.kind}"]`); if(b) b.focus({preventScroll:true})}},true);
 /* the date range: the Analytics picker (same component, same options), after the three filters; All time is the unfiltered state */
 const ACT_DATES=[["all","All time"]].concat(RP_DATES);
@@ -14605,7 +14638,16 @@ function wqpPanel(){if(!wqpOn()) return ""; const full=wqpList(), all=full.slice
  /* vB P2 review2-admin-home : the row leads with the workspace name, the one bold line */
  const li=(x,i)=>{/* vB P2 r7-agency: row 27, the group name leads its rows, in the page's words and colours, and replaces the ring (wqpRing), which said the same in red on every row */ const who=x.ws?wqNm(x.ws):x.acct, btn=x.acct?"":wqBtn(x).replace("shd-button shd-button--secondary shd-button--sm wq-go","linkbtn wqp-go").replace('class="wq-note"','class="wqp-note"')/* vB P2 wq-d1d5 */;
   return `${i&&all[i-1].t===x.t?"":`<li class="wqp-g"><span class="wq-labt ${WQ_GRP[x.t][1]}">${WQ_GRP[x.t][0]}</span></li>`/* vB P2 fix11-wqn : no count on the panel heading */}<li class="wqp-i" data-wqpt="${x.t}"><div class="wqp-b"><span class="wqp-m">${who}</span><span class="wqp-x">${x.acct/* vB P2 fix3-O3 : E056 */?"Payment failed, so sending is paused. Update the card by "+GRACE.by+" or the account is locked."/* vB P2 fix4-B */:x.txt}</span>${btn}</div></li>`};
- return `<aside class="card wqp" aria-labelledby="wqpT"><div class="wqp-h"><h2 class="wqp-t" id="wqpT">Work queue</h2><button type="button" class="linkbtn wqp-all" data-wqpall>See all</button></div><ul class="wqp-l">${all.map(li).join("")}</ul>${full.length>all.length?`<div class="wqp-f"><button type="button" class="linkbtn wqp-more" data-wqpall>${f(full.length-all.length)} more in Work queue</button></div>`:""}</aside>`}/* vB P2 fix3-O3 : E018 */   /* vB P2 fix-s01 : dash-pay 5 */
+ return `<aside class="card wqp" aria-labelledby="wqpT" data-wqn="${full.length}"><div class="wqp-h"><h2 class="wqp-t" id="wqpT">Work queue</h2><button type="button" class="linkbtn wqp-all" data-wqpall>See all</button></div><ul class="wqp-l">${all.map(li).join("")}</ul><div class="wqp-f"${full.length>all.length?"":" hidden"}><button type="button" class="linkbtn wqp-more" data-wqpall>${f(full.length-all.length)} more in Work queue</button></div></aside>`}
+/* vB P2 fix12-g1 : G1-23, whole rows only: while the list scrolls inside the panel, the last row (and a heading left with no row) moves into "N more" */
+function wqpFit(){const A=document.querySelector(".wqp"); if(!A) return; const L=A.querySelector(".wqp-l"), F=A.querySelector(".wqp-f"), M=A.querySelector(".wqp-more"); if(!L||!F||!M) return; const N=+A.dataset.wqn||0;
+ const rows=()=>L.querySelectorAll(".wqp-i").length; let guard=40;
+ {const top=A.getBoundingClientRect().top, avail=Math.max(window.innerHeight-Math.max(top,0)-20,320); A.style.maxHeight=Math.min(avail,window.innerHeight-176)+"px"}   /* the box ends inside the window, so the "N more" link is never below the fold */
+ while(guard--&&rows()>1&&L.scrollHeight>L.clientHeight+1){const last=L.lastElementChild; if(!last) break; last.remove(); if(L.lastElementChild&&L.lastElementChild.classList.contains("wqp-g")) L.lastElementChild.remove();
+  M.textContent=(typeof f==="function"?f(N-rows()):N-rows())+" more in Work queue"; F.hidden=false}
+ /* the card ends under its last whole row: the footer sits directly beneath it, the row's own 16px below the text, no empty band */
+ L.style.flex="0 0 auto"; L.style.overflow="visible"; A.style.alignSelf="start"; A.style.maxHeight="none"}
+{const pg=document.getElementById("page"); if(pg) new MutationObserver(()=>requestAnimationFrame(wqpFit)).observe(pg,{childList:true,subtree:false})}/* vB P2 fix3-O3 : E018 */   /* vB P2 fix-s01 : dash-pay 5 */
 document.addEventListener("click",e=>{const b=e.target.closest&&e.target.closest("[data-wqpall]"); if(!b) return; e.preventDefault(); ctx="agency"; asClient=false; inMod=null; openSeq=null; openProspect=null; openReply=null; view={name:"queue"}; render()});
 /* ═══ end vB P2 wq-panel ═══ */
 function vSettings(){
@@ -14871,9 +14913,12 @@ function hoNotes(p,ent,KM){const G={}; ent.forEach(e=>{(G[e.to]=G[e.to]||[]).pus
   const n={ws:one?L[0].ws:null,wss:one?null:L.map(e=>e.ws),to,by:ME().email,html:`You now own <b>${invEsc(p.name)}</b>&rsquo;s ${invEsc(listAnd(parts))} in ${one?invEsc(pxW(L[0].ws).own?(pxW(L[0].ws)._nm||AGENCY.name):pxW(L[0].ws).name):L.length+" workspaces"}${acctToo?" and your account":""}.`};
   L.forEach(e=>{e.note=n}); HO_NOTES.unshift(n)})}
 /* plan change 5: since when, for a date the data holds */
-const wqOn=d=>d===TODAY_D?"today":"on "+d;
+const wqOn=d=>d===TODAY_D?"today":"on "+String(d).replace(/,? 2026$/,"");/* vB P2 fix12-g2 : G2-22, a stored year other than 2026 prints, 2026 does not */
 let WQ_LIM_Q=false;   /* vB P2 fix2-s02 */
 document.addEventListener("click",e=>{const b=e.target.closest&&e.target.closest(".wq-go[data-dngo^='lim|']"); if(b) WQ_LIM_Q=true},true);
+/* vB P2 fix12-g1 : G1-39, a row that leaves hands focus to the next row's button, or the one above when it was last */
+document.addEventListener("click",e=>{const b=e.target.closest&&e.target.closest(".wq-go[data-dngo^='renew|']"); if(!b) return; const ix=[...document.querySelectorAll(".wq-go")].indexOf(b); let n=0;
+ const t=()=>{if(b.isConnected&&++n<20){setTimeout(t,50); return} const L=[...document.querySelectorAll(".wq-go")]; if(L.length&&!(document.activeElement&&document.activeElement.closest&&document.activeElement.closest(".wq-go"))) L[Math.min(ix,L.length-1)].focus()}; setTimeout(t,0)},true);
 document.addEventListener("click",e=>{const b=e.target.closest&&e.target.closest("[data-wqlimback]"); if(!b) return; e.preventDefault(); WQ_LIM_Q=false; ctx="agency"; asClient=false; inMod=null; openSeq=null; openProspect=null; openReply=null; focusMb=null; view={name:"queue"}; render()});
 /* row 28: beside the percentage, how long the typed limit lasts at this pace. Emails and Lead Finder Credits only (PACE_RENEW),
    the two the Work queue's "run out in N days" rows come from, with the same rounding (usageNeed) */
@@ -15603,7 +15648,10 @@ function readOnly(html,what){
   .replace(/<button class="linkbtn"(?![^>]*\bdisabled\b)([^>]*\bdata-staffremove\b)/g,'<button class="linkbtn" disabled$1')
   .replace(/<button class="shd-button([^"]*)"(?![^>]*\bdisabled\b)/g,'<button class="shd-button$1" disabled');
 }
-function denied(what,who){
+function denied(what,who){const wsx=!who&&/^open /.test(what)&&CLIENTS.find(w=>w.name===what.slice(5));
+ if(wsx) return `<div class="panel"><div class="panel-b" style="text-align:center;padding:40px 20px">
+   <div style="font-size:14px;font-weight:600;color:var(--gray-800);margin-bottom:6px">Not available</div>
+   <p class="sub" style="max-width:420px;margin:0 auto">You are not a member of ${wsx.name}. An Account Owner can add you.</p></div></div>`;   /* vB P2 fix12-g2 : G2-54, one true sentence */
  return `<div class="panel"><div class="panel-b" style="text-align:center;padding:40px 20px">
    <div style="font-size:14px;font-weight:600;color:var(--gray-800);margin-bottom:6px">Not available to your role</div>
    <p class="sub" style="max-width:420px;margin:0 auto">${ME().name} is ${roleA(ME().role)} and cannot ${what}.
@@ -16119,7 +16167,7 @@ function seqAskBanner(){
  if(asClient) return "";
  const asks=[],paused=[];
  myClients().filter(c=>agencyFull(c)).forEach(c=>(c.sequences||[]).forEach(s=>{
-  if(s.state==="Draft"&&s.ask) asks.push([c,s]); if(s.state==="Paused"&&s.pausedBy) paused.push([c,s])}));
+  if(s.state==="Draft"&&s.ask&&!c.disabled/* vB P2 fix12-g1 : G1-34 */) asks.push([c,s]); if(s.state==="Paused"&&s.pausedBy) paused.push([c,s])}));
  const go=([c,s])=>`<button class="linkbtn linkbtn--sm" data-qseq="${c.id}|${s.name}">${s.name}</button> <span class="sub">in ${c.name}</span>`;
  const icon='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><path d="M12 8h.01M11 12h1v4h1"/></svg>';
  return (asks.length?`<div class="msg m-info">${icon}<span>${asks.length===1?"A sequence is":asks.length+" sequences are"} waiting for you to launch: ${asks.map(go).join(", ")}.</span></div>`:"")
@@ -18096,7 +18144,7 @@ function wire(){
  q("[data-ppresendall]").forEach(b=>b.onclick=e=>{e.stopPropagation();const ks=b.dataset.ppresendall.split(";;");   /* change 347 */
   ks.forEach(k=>{INVITED[(k.indexOf("w:")===0?"":"t:")+k]="just now"});
   ppToast(ks.length===1?"Invite resent to "+(b.dataset.ppresendname||(PEOPLE[ks[0]]&&PEOPLE[ks[0]].email)||"1 user")+".":"Invites resent to "+f(ks.length)+" users.",null);render()});
- q("[data-ppresend]").forEach(b=>b.onclick=()=>{const k=b.dataset.ppresend;INVITED[(k.indexOf("w:")===0?"":"t:")+k]="just now";ppToast(`Invite resent${PEOPLE[k]&&PEOPLE[k].email?" to "+PEOPLE[k].email:""}.`,null);render()});
+ q("[data-ppresend]").forEach(b=>b.onclick=()=>{const k=b.dataset.ppresend; actResentKey(k);/* vB P2 fix12-g3 : G3-16 */INVITED[(k.indexOf("w:")===0?"":"t:")+k]="just now";ppToast(`Invite resent${PEOPLE[k]&&PEOPLE[k].email?" to "+PEOPLE[k].email:""}.`,null);render()});
  q("[data-pproles]").forEach(b=>{if(!b.onclick)b.onclick=()=>{modal={kind:"pproles"};renderModal()}});
  q("[data-ppcl]").forEach(b=>b.onclick=e=>{e.stopPropagation();PP.menu=PP.menu===b.dataset.ppcl?null:b.dataset.ppcl;render()});
  q("[data-ppclrole]").forEach(b=>b.onclick=e=>{e.stopPropagation();const [key,role]=b.dataset.ppclrole.split("|");const [id,email]=key.slice(2).split("|");const c=byId[id];const u=c.users.find(x=>x[0]===email);const was=u[1];u[1]=role;PP.menu=null;ppToast(`${ppName(email,u)} is now ${ppShort(role)} in ${c.name}.`,()=>{u[1]=was;render()});render()});
@@ -18284,7 +18332,7 @@ const cnxpAskBtn=c=>c.cnOwn.lapsed.why==="failed"?"Ask client to update payment"
 const cnxpNext=()=>{const [d,m]=TODAY_D.split(" "), i=CNX_MON.indexOf(m); return d+" "+CNX_MON[(i+1)%12]+", "+(i===11?2027:2026)};   /* a monthly plan bought today bills a month on */
 function cnxpRenewAsk(c){const to=cnxpWho(c), fail=c.cnOwn.lapsed&&c.cnOwn.lapsed.why==="failed", what=fail?"update the payment":"renew"; CNXP.ren[c.id]=TODAY_D; logAct(c.id,fail?`Asked ${to} to update the payment for ${c.name}'s plan`:`Asked ${to} to renew ${c.name}'s plan`);
  const n={ws:c.id,html:fail?`<b>${cnxEsc(AGENCY.name)}</b> asks you to update your payment.`:`<b>${cnxEsc(AGENCY.name)}</b> asks you to renew your plan.`,when:"Just now",go:"renew"}; CNX.cnotes.unshift(n);
- receipt("dash",`Email sent to ${cnxEsc(to)} asking them to ${what}.`,()=>{delete CNXP.ren[c.id]; const i=CNX.cnotes.indexOf(n); if(i>-1) CNX.cnotes.splice(i,1); logAct(c.id,fail?"Ask to update payment undone":"Ask to renew undone"); render()},`asked ${to} to ${what}`); render()}
+ receipt("dash",`Email sent to ${cnxEsc(to)} asking them to ${what}.`,()=>{delete CNXP.ren[c.id]; const i=CNX.cnotes.indexOf(n); if(i>-1) CNX.cnotes.splice(i,1); logAct(c.id,fail?"Ask to update payment undone":"Ask to renew undone"); render(); setTimeout(()=>{if(view&&view.name==="queue"){const bt=[...document.querySelectorAll(".wq-go")].find(x=>x.dataset.dngo==="renew|"+c.id); if(bt) bt.focus()}},0)/* vB P2 fix12-g1 : G1-39, back to the restored row once the toast's own redraw is done */},`asked ${to} to ${what}`); render()}
 /* the banner on the record and inside the workspace; the button once a day (same pattern as C3). Production shows an ended plan as a danger banner (header-banner.tsx:316-322) */
 function cnxpLapseBar(c,mb){const L=c&&c.cnOwn&&c.cnOwn.lapsed; if(!L) return ""; const asked=cnxpAsked(c);   /* vB P2 wq-d1d5 */
  const act=!canI("limits")?"":asked?`<span class="grace-who">You asked ${cnxEsc(cnxpWho(c))} ${CNXP.ren[c.id]===TODAY_D?"today":"on "+CNXP.ren[c.id]}</span>`:`<button type="button" class="shd-button shd-button--primary shd-button--sm grace-go" data-cnxpren="${c.id}">${cnxpAskBtn(c)}</button>`;
@@ -18292,7 +18340,7 @@ function cnxpLapseBar(c,mb){const L=c&&c.cnOwn&&c.cnOwn.lapsed; if(!L) return ""
 /* graceNote for a client-paid workspace: its own plan, never the agency's payment (C10). The client renews (production's renew: the checkout) */
 function cnxpNote(c){const L=c.cnOwn.lapsed; if(!L) return ""; if(!asClient) return cnxpLapseBar(c,16);
  const adm=actingRole(c)==="Client Admin";
- return `<div class="msg grace grace-bar grace-red cnxp-bar" style="margin-bottom:16px" role="status">${warnI}<span class="grace-t"><strong>Your plan ${L.why==="failed"?`payment failed ${wqOn(L.on)}`:`ended ${wqOn(L.on)}`}, ${cnxpStopped(c)?"so sending is paused.":`so sending continues on ${cnxEsc(AGENCY.name)}'s limits.`}</strong></span>${adm?`<button type="button" class="shd-button shd-button--primary shd-button--sm grace-go" data-cnxprenew="${c.id}">Renew Plan</button>`:`<span class="grace-who">Your Client Admin can renew it.</span>`}</div>`}
+ return `<div class="msg grace grace-bar grace-red cnxp-bar" style="margin-bottom:16px" role="status">${warnI}<span class="grace-t"><strong>Your ${L.why==="failed"?`payment failed ${wqOn(L.on)}`:`plan ended ${wqOn(L.on)}`}, ${cnxpStopped(c)?"so sending is paused.":`so sending continues on ${cnxEsc(AGENCY.name)}'s limits.`}</strong></span>${adm?`<button type="button" class="shd-button shd-button--primary shd-button--sm grace-go" data-cnxprenew="${c.id}">${L.why==="failed"?"Update Card"/* vB P2 fix12-g2 : G2-82 */:"Renew Plan"}</button>`:`<span class="grace-who">Your Client Admin can ${L.why==="failed"?"update the card":"renew it"}.</span>`}</div>`}
 function cnxpRenewed(c,i){const O=c.cnOwn, pl=CNX_PLANS[i]; delete O.lapsed; delete CNXP.ren[c.id]; O.plan=pl[0]+" (Monthly)"; O.price=pl[1]; O.start=TODAY_D; O.next=cnxpNext();   /* vB P2 fix-s10 : bought today, bills a month on */
  cnxpCAct(c,ACTING_EMAIL||cnxpWho(c),`Renewed the plan (${pl[0]})`);
  CNX.notes.unshift({html:`<b>${cnxEsc(c.name)}</b> renewed its plan.`,when:"Just now"});
@@ -18333,12 +18381,12 @@ function cnxpGive(c,k,n,a){const R=RES[k], row=R.rows[c.id]; if(row){row.cap+=n;
  const ask=a||CNXP.asks.find(x=>x.ws===c.id&&x.k===k); if(ask){const i=CNXP.asks.indexOf(ask); if(i>-1) CNXP.asks.splice(i,1)}
  logAct(c.id,`Raised the ${R.label} limit by ${f(n)}${ask?` (${ask.by} asked for ${f(ask.n)})`:""}`);
  CNX.cnotes.unshift({ws:c.id,html:`<b>${cnxEsc(AGENCY.name)}</b> raised your ${R.label} limit by ${f(n)}.`,when:"Just now"});
- modal=null; renderModal(); receipt("dash",`Raised ${cnxEsc(c.name)}'s ${R.label} limit by ${f(n)}. ${f(cnxpAvail(k))} available.`,null,`raised the ${R.label} limit by ${n}`); render()}   /* vB P2 r3-client-look  F13 */
+ modal=null; renderModal(); receipt("dash",`${R.label} limit raised by ${f(n)} for ${cnxEsc(c.name)}. ${f(cnxpAvail(k))} available.`/* vB P2 fix12-g2 : G2-97 */,null,`raised the ${R.label} limit by ${n}`); render()}   /* vB P2 r3-client-look  F13 */
 function cnxpGone(b){const row=b.closest(".cnxp-ask,.cnx-ask1"); if(!row) return; row.innerHTML=row.classList.contains("cnx-ask1")?`<span class="cnx-fact">This ask has already ended</span>`:`<p class="cnxp-askt">This ask has already been handled</p>`}   /* vB P2 fix9-asks : G2-98, a row whose ask ended under it says so and acts on nothing */
 function cnxpDeclineAsk(a){const c=byId[a.ws], i=CNXP.asks.indexOf(a); if(!c||i<0) return; CNXP.asks.splice(i,1);
  logAct(c.id,`Declined ${a.by}'s ask for ${f(a.n)} ${RES[a.k].label}`);
  const n={ws:c.id,html:`<b>${cnxEsc(AGENCY.name)}</b> declined your ask for ${f(a.n)} ${RES[a.k].label}.`,when:"Just now"}; CNX.cnotes.unshift(n);
- receipt("dash",`Declined. ${cnxEsc(c.name)} is told.`,()=>{CNXP.asks.splice(Math.min(i,CNXP.asks.length),0,a); const j=CNX.cnotes.indexOf(n); if(j>-1) CNX.cnotes.splice(j,1); logAct(c.id,"Decline undone"); render()},`declined an ask for credits`); render()}
+ receipt("dash",`Declined. ${cnxEsc(c.name)} is told.`,()=>{CNXP.asks.splice(Math.min(i,CNXP.asks.length),0,a); const j=CNX.cnotes.indexOf(n); if(j>-1) CNX.cnotes.splice(j,1); logAct(c.id,"Decline undone"); render()},`declined an ask for credits`); render(); cnxFocusUndo("[data-cnxpaskok]")}   /* vB P2 fix12-g2 : G2-87 */
 const cnxpOver=k=>`<span>You have ${f(cnxpAvail(k))} ${RES[k].label} available.</span> <button type="button" class="linkbtn cnxp-buyl" data-cnxpbuyown="${k}">Buy ${RES[k].label}</button>`;   /* C15 *//* vB P2 fix-s11 */
 /* the agency's side: Usage tab › Credits. The ask sits on top (C13), the table says what the client has and what you can give */
 function cnxpCredits(c){const give=canI("limits"), asks=CNXP.asks.filter(a=>a.ws===c.id);
@@ -18385,10 +18433,14 @@ function cnxpModalHTML(){const k=modal.kind; const noX=h=>h.replace(/<button cla
    return noX(card(ttl(`Upgrade your plan for ${F.name}`),`<p class="cnxp-p">Your current plan doesn't allow you to activate or create subsequence.</p><p class="cnxp-p">Please upgrade to ${up} or a higher plan to unlock this feature.</p>`,
     `<button class="shd-button shd-button--tertiary" data-mclose>Cancel</button>${adm?`<button class="shd-button shd-button--primary" data-cnxpupgo="${c.id}">Upgrade</button>`:`<button class="shd-button shd-button--primary" data-flash="Opens an email to your Client Admin">Contact Admin</button>`}`,"modal--450 cnx-m cnxp-lkc"))}
   const asked=CNXP.up[c.id+"|"+modal.ft]===TODAY_D, ask=canI("limits"), who=cnxEsc(cnxpWho(c));
+  const LP=c.cnOwn&&c.cnOwn.lapsed; if(LP){const fail=LP.why==="failed", a2=cnxpAsked(c);   /* vB P2 fix12-g2 : G2-79 */
+   return card(ttl(`${cnxEsc(c.name)}'s ${fail?"payment failed":"plan has ended"}`),`<p class="cnxp-p">${F.name} works again once ${fail?"the payment is updated":"the plan is renewed"}.</p>${ask?`<p class="cnxp-p cnxp-mut">${a2?`You asked ${who} ${wqOn(CNXP.ren[c.id])}`:`We'll email ${who}.`}</p>`:""}`,
+    a2||!ask?`<button class="shd-button shd-button--secondary" data-mclose>Close</button>`:`<button class="shd-button shd-button--tertiary" data-mclose>Cancel</button><button class="shd-button shd-button--primary" data-cnxpren="${c.id}">${cnxpAskBtn(c)}</button>`,"cnxp-lk5 cnx-m")}
   return card(ttl(`${F.name} isn't on ${cnxEsc(c.name)}'s plan`),`<p class="cnxp-p">${F.name} comes with ${pl} and higher plans.</p>${ask?`<p class="cnxp-p cnxp-mut">${asked?`You asked ${who} today`:`We'll email ${who}.`}</p>`:""}`,   /* vB P2 fix-s10 : the recipient before the click; the same line in both states keeps the dialog's height */
    asked||!ask?`<button class="shd-button shd-button--secondary" data-mclose>Close</button>`:`<button class="shd-button shd-button--tertiary" data-mclose>Cancel</button><button class="shd-button shd-button--primary" data-cnxpup="${c.id}|${modal.ft}">Ask client to upgrade</button>`,"cnxp-lk5 cnx-m")}
- if(k==="cnxpask"){const kk=modal.k, e=modal.err;
-  return card(`Ask ${cnxEsc(AGENCY.name)} for credits`,`<div class="field cnx-fld"><span class="fl" id="cnxpAkL">Resource</span>${ddHTML("cnxpAk",kk,[{items:CNXP_KS.filter(x=>RES[x]).map(x=>({value:x,label:RES[x].label}))}])}</div>
+ if(k==="cnxpask"){const free=CNXP_KS.filter(x=>RES[x]&&!CNXP.asks.some(a=>a.ws===modal.client&&a.k===x)); if(free.length&&free.indexOf(modal.k)<0) modal.k=free[0]; /* vB P2 fix12-g2 : G2-95, only resources with no open ask */
+  const kk=modal.k, e=modal.err;
+  return card(`Ask ${cnxEsc(AGENCY.name)} for credits`,`<div class="field cnx-fld"><span class="fl" id="cnxpAkL">Resource</span>${ddHTML("cnxpAk",kk,[{items:free.map(x=>({value:x,label:RES[x].label}))}])}</div>
    <div class="field cnx-fld cnxp-fld2"><label class="fl" for="cnxpAn">Amount</label><input type="text" inputmode="numeric" id="cnxpAn" class="inp" autocomplete="off" value="${modal.val!=null?cnxEsc(modal.val):""}" aria-describedby="cnxpAe"${e?' aria-invalid="true"':""}>
    <p class="nc-limsay cnx-err cnxp-akl${e?" is-err":""}" id="cnxpAe" role="${e?"alert":"status"}"><span>${e||cnxpLeft(byId[modal.client],kk)}</span></p></div>`,
    `<button class="shd-button shd-button--tertiary" data-mclose>Cancel</button><button class="shd-button shd-button--primary" data-cnxpasksend="${modal.client}">Ask ${cnxEsc(AGENCY.name)}</button>`,"modal--450 cnx-m")}
@@ -18413,6 +18465,7 @@ function cnxpModalWire(L){if(!modal) return; const k=modal.kind;
   L.querySelectorAll("[data-cnxpbuygo]").forEach(b=>b.onclick=()=>{const c=byId[b.dataset.cnxpbuygo], kk=modal.k, n=modal.sel||CNXP_BEST[kk]; if(!c||!modal.ok) return;
    cnxpBought(c,kk,n); cnxpCAct(c,ACTING_EMAIL||(c.cnOwn?cnxpWho(c):c.email),`Bought ${f(n)} ${RES[kk].label}`); modal=null; renderModal();
    receipt("cset",`Bought ${f(n)} ${RES[kk].label}.`,null,`bought ${n} ${RES[kk].label}`); if(RECEIPT) RECEIPT.variant="success";   /* vB P2 review2-client : a success toast, as production */ render()})}
+ L.querySelectorAll("[data-cnxpren]").forEach(b=>b.onclick=()=>{const c=byId[b.dataset.cnxpren]; if(c){modal=null; renderModal(); cnxpRenewAsk(c)}});   /* vB P2 fix12-g2 : G2-79 */
  L.querySelectorAll("[data-cnxpup]").forEach(b=>b.onclick=()=>{const [id,ft]=b.dataset.cnxpup.split("|"), c=byId[id]; if(c) cnxpUpAsk(c,ft)});
  L.querySelectorAll("[data-cnxpupgo]").forEach(b=>b.onclick=()=>{const c=byId[b.dataset.cnxpupgo]; if(c) cnxpCheckout(c,"upgrade")});
  }
@@ -18424,7 +18477,7 @@ function cnxpBuyOwn(k){modal=null; renderModal(); ctx="agency"; asClient=false; 
 function cnxpExpire(){CNXP.asks.splice(0).forEach(a=>{logAct(a.ws,`${a.by}'s ask for ${f(a.n)} ${RES[a.k].label} ended: no answer in ${CNX_DAYS} days`);
   CNX.cnotes.unshift({ws:a.ws,html:`Your ask for ${f(a.n)} ${RES[a.k].label} ended with no answer.`,when:"Just now"})})}
 function cnxpSweep(){let ch=false;
- CNXP.asks=CNXP.asks.filter(a=>{const c=byId[a.ws], ok=!!c&&cnxCAs(c).indexOf(a.by)>-1; if(!ok){ch=true; if(c) logAct(c.id,`${a.by}'s ask for credits ended: they left the workspace`)} return ok});
+ CNXP.asks=CNXP.asks.filter(a=>{const c=byId[a.ws], ok=!!c&&cnxCAs(c).indexOf(a.by)>-1; if(!ok){ch=true; if(c){logAct(c.id,`${a.by}'s ask for credits ended: they left the workspace`); CNX.cnotes.unshift({ws:c.id,html:`The ask for ${f(a.n)} ${RES[a.k].label} ended because ${cnxEsc(a.by)} left the workspace.`,when:"Just now"})}/* vB P2 fix12-g2 : G2-91 */} return ok});
  return ch}
 
 /* ── G1: the lines the state drew in the bell (a client's ended plan, credit asks) are Work queue rows only ── */   /* vB P2 wq-d1d5 */
@@ -18591,7 +18644,7 @@ const cnxeIsCode=v=>!!String(v||"").trim()&&String(v).indexOf("@")<0;
 const cnxeNorm=v=>{const s=String(v).toUpperCase().replace(/[^A-Z0-9]/g,""); return s.length===8?s.slice(0,4)+"-"+s.slice(4):String(v).trim().toUpperCase()};
 const cnxeLocked=()=>CNX.lock>Date.now();
 const cnxeHM=t=>{const d=new Date(actNow()+(t-Date.now())), h=d.getHours(); return String(h%12||12).padStart(2,"0")+":"+String(d.getMinutes()).padStart(2,"0")+" "+(h<12?"AM":"PM")};   /* vB P2 fix-s06 : the demo clock, 12-hour as production (code-locked 3) */
-const cnxeLockMsg=()=>`Too many wrong codes. Try again today at ${cnxeHM(CNX.lock)}, or enter the Account Owner's email.`;   /* vB P2 fix-s06 : only codes wait; an email still sends a request (code-locked 1) */   /* A17 */
+const cnxeLockMsg=()=>`Too many wrong codes. Try again at ${cnxeHM(CNX.lock)/* vB P2 fix12-g2 : G2-12 */}, or enter the Account Owner's email.`;   /* vB P2 fix-s06 : only codes wait; an email still sends a request (code-locked 1) */   /* A17 */
 const cnxeAdd=(d,n)=>{const [dd,mm,yy]=String(d).split(" "), x=new Date(+yy||2026,CNX_MON.indexOf(mm),+dd+n); return cnxYr(x)};/* vB P2 fix8-copy : year */
 /* A18: one live code per account, 7 days, single use. Create new code replaces it (the old one reads as expired) */
 const CNXE_TAIL=["7K-2QPX","9D-4TRW","3M-8KZN","5R-6WJT","2F-9LMB"];
@@ -18742,7 +18795,7 @@ function cnxeWire(){const q=s=>document.querySelectorAll(s);
  q("[data-cnxerm]").forEach(b=>b.onclick=()=>{const dom=cnxeDomNow()/* vB P2 r7-client2 */, A=CNX_KNOWN[dom], x=A.with[+b.dataset.cnxerm]; if(!x) return; let undo;
   if(true/* vB P2 fix4-C : item 6, always asks first */){modal={kind:"cnxho",dom,i:+b.dataset.cnxerm}; renderModal(); return}   /* vB P2 handover: asks who takes the agency people's records, only when they own some */
   if(x.me&&byId[x.me]){undo=cnxeRemove(byId[x.me]); cnxeLandOwner(dom)} else {const i=A.with.indexOf(x); A.with.splice(i,1); undo=()=>A.with.splice(i,0,x)}
-  receipt("dash",`${cnxEsc(x.name)}'s access removed.`,()=>{undo(); cnxeReopen(dom); render()},`removed ${x.name}'s access`); if(RECEIPT) RECEIPT.variant="success";   /* vB P2 review2-client : a success toast, as production */ render()});   /* C7 */
+  receipt("dash",`Access removed for ${cnxEsc(x.name)}.`/* vB P2 fix12-g2 : G2-97 */,()=>{undo(); cnxeReopen(dom); render()},`removed ${x.name}'s access`); if(RECEIPT) RECEIPT.variant="success";   /* vB P2 review2-client : a success toast, as production */ render()});   /* C7 */
  q("[data-cnxewl]").forEach(b=>b.onclick=()=>{const was=CNX.wl; CNX.wl=was==="brand"?"saleshandy":"brand";   /* vB 1 Dec: one switch */ logAct(null,`Connected workspaces now show ${CNX.wl==="brand"?"your brand":"Saleshandy"}`);
   receipt("wl",`Connected workspaces show ${CNX.wl==="brand"?"your brand":"Saleshandy"}.`,()=>{CNX.wl=was; render()},"changed what connected workspaces show"); render()});   /* C9 */
 }
@@ -18762,7 +18815,7 @@ function cnxeWlHTML(){if(!(canI("limits")&&!asClient)) return "";   /* a White l
   ${ex.length?"":`<span class="regular-1 line-height-18 gray-txt-15 mt-1">${L.length?who:"Added from a client's Saleshandy account."}</span>`}</div>
   <div class="cnxe-tg${canShow?"":" is-off"}"><button type="button" class="pf-sw" role="switch" aria-checked="${on}" aria-labelledby="cnxeWlL" aria-describedby="cnxeWlD"${canShow?" data-cnxewl":" disabled"}></button>
    <span${canShow?" data-cnxewl":""} class="cnxe-tgt"><span id="cnxeWlL" class="cnxe-tl">Show your brand</span>${ex.length?"":`<span id="cnxeWlD" class="cnxe-td">${fact}</span>`}</span></div>
-  ${ex.length?`<div class="cnxe-wll" id="cnxeWlD">${L.map(c=>`<div class="cnxe-wlr">${av(c,20)}<span class="cnxe-wln">${cnxEsc(c.name)}: ${ex.indexOf(c)>-1?"Saleshandy's brand":"your brand"}</span></div>`).join("")}</div>`:""}</section>`}/* vB P2 fix3-L2 : E069 */
+  ${ex.length?`<div class="cnxe-wll" id="cnxeWlD">${ex/* vB P2 fix12-g2 : G2-61 */.map(c=>`<div class="cnxe-wlr">${av(c,20)}<span class="cnxe-wln">${cnxEsc(c.name)}: ${ex.indexOf(c)>-1?"Saleshandy's brand":"your brand"}</span></div>`).join("")}</div>`:""}</section>`}/* vB P2 fix3-L2 : E069 */
 /* review states (#…&connect=<state>), run beside the foundation's cnxSeed and cnxBoot */
 const CNXE_ANS={"ans-none":"owner@harbourview.co","ans-member":"leo@harbourview.legal","ans-team":"priya@meridiangrowth.com","ans-own":"ops@northwind.co",
  "ans-waiting":"owner@harbourview.legal","ans-agency":"hello@brightpath.agency","ans-other":"ops@fernhill.co","ans-blocked":"owner@acme.io",
@@ -18883,8 +18936,10 @@ function cnxDecline(r){const i=CNX.reqs.indexOf(r); if(i>-1) CNX.reqs.splice(i,1
 function cnxExpire(r){const i=CNX.reqs.indexOf(r); if(i>-1) CNX.reqs.splice(i,1); cnxeEnd(r,"expired");   /* vB P2 connect-edges: B4 */
  logAct(null,`Your request to ${r.email} expired`);
  CNX.notes.unshift({html:`Your request to <b class="bell-em">${cnxEsc(r.email)}</b> expired.`,when:"Just now",re:r/* vB P2 review-connect */})}   /* W6 */
+function cnxFocusUndo(fall){setTimeout(()=>{const L=document.getElementById("toastLayer"), u=L&&L.querySelector("[data-toastundo]"); if(!u) return; u.focus();   /* vB P2 fix12-g2 : G2-87 */
+  const mo=new MutationObserver(()=>{if(u.isConnected) return; mo.disconnect(); setTimeout(()=>{const a=document.activeElement; if(a&&a!==document.body) return; const t=(fall&&document.querySelector(fall))||document.querySelector("#dashAdd"); if(t) t.focus()},0)}); mo.observe(L,{childList:true,subtree:true})},80)}
 function cnxCancel(r){const i=CNX.reqs.indexOf(r); if(i<0) return; CNX.reqs.splice(i,1); logAct(null,`Cancelled the request to ${r.email}`); cnxeEnd(r,"cancelled");   /* vB P2 connect-edges: B4 */
- receipt("dash",`Request to ${cnxEsc(r.email)} cancelled.`,()=>{delete r.end; CNX.reqs.splice(Math.min(i,CNX.reqs.length),0,r); logAct(null,`Request to ${r.email} restored`); render()},`cancelled the request to ${r.email}`); render()}   /* A12 */
+ receipt("dash",`Request to ${cnxEsc(r.email)} cancelled.`,()=>{delete r.end; CNX.reqs.splice(Math.min(i,CNX.reqs.length),0,r); logAct(null,`Request to ${r.email} restored`); render()},`cancelled the request to ${r.email}`); render(); cnxFocusUndo(".cnx-pend [data-cnxcancel],.cnx-pend [data-cnxresend]")}   /* A12 */
 function cnxResend(r){if(r.sent===TODAY_D) return;   /* vB P2 connect-edges: A9 */ r.sent=TODAY_D; r.resent=TODAY_D; logAct(null,`Sent the request to ${r.email} again`);
  receipt("dash",`Request sent again to ${cnxEsc(r.email)}. It expires on ${cnxEnds(TODAY_D)}.`,null,`resent the request to ${r.email}`); render()}
 
@@ -18935,15 +18990,18 @@ const cnxSheetRows=()=>`<button class="pop-act pop-act--primary cnx-sheet-i" dat
  +`<button class="pop-act pop-act--primary cnx-sheet-i" data-cnxsheet="exist"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 5v14"/><path d="M5 12h14"/></svg>Connect a client's Saleshandy account</button>`;
 
 /* ── W3: the request row, at the top of the Workspaces table ── */
-function cnxPendRows(){if(!cnxCanConnect()||(typeof cliQ==="string"&&cliQ.trim())) return "";
- return CNX.reqs.map((r,i)=>'<tr class="crow cnx-pend" data-cnxrow="'+i+'"><td><div class="cell-main cell-main--ws"><span class="avatar cnx-pav" style="width:32px;height:32px">'+CNX_MAIL+'</span><span class="ws-id">'
+var CNX_PQ=function(){return typeof cliQ==="string"?cliQ.trim().toLowerCase():""}, CNX_PALL=false;   /* vB P2 fix12-g2 : G2-08, G2-02 */
+function cnxPendRows(){if(!cnxCanConnect()) return ""; const q=CNX_PQ(), hit=CNX.reqs.map((r,i)=>(!q||r.email.toLowerCase().indexOf(q)>-1)?i:-1).filter(i=>i>-1);
+ if(hit.length<=3) CNX_PALL=false; const cap=!CNX_PALL&&hit.length>3?hit.slice(0,3):hit;
+ return CNX.reqs.map((r,i)=>cap.indexOf(i)<0?"":'<tr class="crow cnx-pend" data-cnxrow="'+i+'"><td><div class="cell-main cell-main--ws"><span class="avatar cnx-pav" style="width:32px;height:32px">'+CNX_MAIL+'</span><span class="ws-id">'
   +'<span class="ws-nm"><span class="cn cnx-pnm">'+cnxEsc(r.email)+'</span></span></span></div></td>'
   +'<td><span class="ws-stat is-calm">Request sent</span><span class="cs stackb">Expires '+cnxEnds(r.sent)+'</span></td>'/* vB P2 r7-agency */+dashMidBlank()/* vB P2 dashboard */
   +'<td class="wsact"><div class="wsact-in cnx-pact"><span class="wsa-split">'+(r.sent===TODAY_D?'':'<button type="button" class="shd-button shd-button--secondary shd-button--sm wsa-main" data-cnxresend="'+i+'" aria-label="Resend the request to '+cnxEsc(r.email)+'">Resend</button>')   /* vB P2 fix-s04 : sent 3 and 4, the row's split button; Resend from the next day (A9), the menu alone before */
   +(r.sent===TODAY_D?'<button type="button" class="shd-button shd-button--secondary shd-button--sm wsa-main wsa-solo" data-cnxcancel="'+i+'" aria-label="Cancel the request to '+cnxEsc(r.email)+'">Cancel request</button></span>'
   :'<button type="button" class="shd-button shd-button--secondary shd-button--sm wsa-caret" data-wsamenu aria-haspopup="menu" aria-expanded="false" aria-label="More actions for '+cnxEsc(r.email)+'">'+WSA_CHEV+'</button></span>'
   +'<div class="wsa-menu" role="menu" aria-label="More actions for '+cnxEsc(r.email)+'" hidden><button type="button" class="wsa-mi" role="menuitem" data-cnxcancel="'+i+'" aria-label="Cancel the request to '+cnxEsc(r.email)+'"><span>Cancel request</span></button></div>')   /* vB P2 fix2-s04 : sent 1 */
-  +'</div></td></tr>').join("")+cnxeEndedRows()}   /* vB P2 connect-edges: B4 */
+  +'</div></td></tr>').join("")+(hit.length>cap.length?'<tr class="crow cnx-pend cnx-pmore"><td colspan="'+(typeof HS_COLS!=="undefined"&&HS_COLS.ws?HS_COLS.ws.length:6)+'"><button type="button" class="linkbtn" data-cnxpmore>Show all '+hit.length+' requests</button></td></tr>':"")+(q?"":cnxeEndedRows())}   /* vB P2 connect-edges: B4 */   /* vB P2 fix12-g2 : G2-08 search by email, G2-02 three and Show all */
+document.addEventListener("click",e=>{const t=e.target&&e.target.closest&&e.target.closest("[data-cnxpmore]"); if(!t) return; e.preventDefault(); CNX_PALL=true; render()});   /* vB P2 fix12-g2 : G2-02 */
 
 /* ── vB P2 no-paid-by, 30 Nov 2026: the Paid by column, the row's "Asks to pay" pop-up and J4 (the Paid by decisions: approve, decline,
    send, cancel, the client's ask, the switch to the client's plan) are removed. Each workspace buys in its own billing. ── */
@@ -18974,11 +19032,11 @@ function hoCliApply(c,v){const ent=[]; let W=null; hoTeamIn(c).forEach(t=>{if(!h
 function hoCliRemove(dom,i,hv){const A=CNX_KNOWN[dom], x=A&&A.with[i], c=x&&byId[x.me]; if(!c) return;
  const HO=hv?hoCliApply(c,hv):null, own=String(c.cnOwn.owner).toLowerCase(), W=HO&&HO.who, me=W&&W.email.toLowerCase()===own, u=cnxeRemove(c); cnxeLandOwner(dom);/* vB P2 r7-client2 */
  if(W&&CNX.notes[0]) CNX.notes[0].html+=` Your team's records there go to ${cnxEsc(W.name)}.`;   /* the agency's bell says where its records went */
- receipt("dash",`${cnxEsc(x.name)}'s access removed.${W?` Their records go to ${me?"you":cnxEsc(W.name)}.`:""}`,()=>{u(); if(HO) HO.undo(); cnxeReopen(dom); render()},`removed ${x.name}'s access`); RECEIPT.side=false; if(RECEIPT) RECEIPT.variant="success";   /* vB P2 review2-client : a success toast, as production */ render()}
+ receipt("dash",`Access removed for ${cnxEsc(x.name)}.${W?` Their records go to ${me?"you":cnxEsc(W.name)}.`:""}`,()=>{u(); if(HO) HO.undo(); cnxeReopen(dom); render()},`removed ${x.name}'s access`); RECEIPT.side=false; if(RECEIPT) RECEIPT.variant="success";   /* vB P2 review2-client : a success toast, as production */ render()}
 /* vB P2 fix4-C : item 6, what the confirm's button does */
 function cnxeRmDo(dom,i,hv){const A=CNX_KNOWN[dom], x=A&&A.with[i]; if(!x) return; if(x.me&&byId[x.me]) return hoCliRemove(dom,i,hv);
  const j=A.with.indexOf(x); A.with.splice(j,1); const undo=()=>A.with.splice(j,0,x);
- receipt("dash",`${cnxEsc(x.name)}'s access removed.`,()=>{undo(); cnxeReopen(dom); render()},`removed ${x.name}'s access`); if(RECEIPT) RECEIPT.variant="success"; render()}
+ receipt("dash",`Access removed for ${cnxEsc(x.name)}.`/* vB P2 fix12-g2 : G2-97 */,()=>{undo(); cnxeReopen(dom); render()},`removed ${x.name}'s access`); if(RECEIPT) RECEIPT.variant="success"; render()}
 /* vB P2 fix4-C : item 6, the limits row of the Remove access confirm */
 function cnxLimRow(c,lab){const L=RKA.map(k=>[k,RES[k]&&!RES[k].unlimited&&RES[k].rows[c.id]]).filter(x=>x[1]&&x[1].cap>0), em=L.find(x=>x[0]==="sends"), o=L.length-(em?1:0);
  return L.length?[[lab,(em?f(em[1].cap)+" emails"+(o?" and "+o+" other limit"+(o===1?"":"s"):""):o+" limit"+(o===1?"":"s"))+" go back to Available"]]:[]}
@@ -19006,7 +19064,7 @@ function cnxModalHTML(){
    `<button class="shd-button shd-button--tertiary" data-mclose>Cancel</button><button class="shd-button shd-button--primary" data-cnxsend${e/* vB P2 fix-s04 : ans-*, waits for a changed value after any answer */?" disabled":""}>${cnxeIsCode(modal.val)?"Connect":"Send request"}</button>`,"modal--450 cnx-m")}   /* vB P2 connect-edges: A15, a code turns the button to Connect */
  if(modal.kind==="cnxdisc"){const c=byId[modal.client], nm=cnxEsc(c.name), team=wsPeopleOf(c).team.filter(x=>!x.invited&&!x.disabled).length;
   const kv=hoCliKv(c,modal.ho=modal.ho||{},false), ho=kv?"":hoCliRowHTML(c,modal.ho,HO_AG(AGENCY),false);   /* vB P2 handover: C5; vB P2 fix-s12 : one receiver is a row of the table, and the button only says "Hand over" when there is a pick */
-  return card(`Disconnect ${nm}?`,cnxKv([["Your team",hoCliWho(c,false)],[nm,"Keeps its data, plan and sending"]].concat((()=>{const L=RKA.map(k=>[k,RES[k]&&!RES[k].unlimited&&RES[k].rows[c.id]]).filter(x=>x[1]&&x[1].cap>0), em=L.find(x=>x[0]==="sends"), o=L.length-(em?1:0); return L.length?[["Your limits",(em?f(em[1].cap)+" emails"+(o?" and "+o+" other limit"+(o===1?"":"s"):""):o+" limit"+(o===1?"":"s"))+" go back to Available"]]:[]})(),kv?[kv]:[],[["To reconnect","Use "+nm+"\u2019s access code or send a new request"/* vB P2 fix4-C : item 7 *//* vB P2 fix2-s12 */]]))/* vB P2 fix3-L4 : E130 *//* vB P2 fix-s07: disconnect 2, 3 */+ho,
+  return card(`Disconnect ${nm}?`,cnxKv([["Your team",hoCliWho(c,false)],[nm,"Keeps its data, plan and sending"]].concat((()=>{const L=RKA.map(k=>[k,RES[k]&&!RES[k].unlimited&&RES[k].rows[c.id]]).filter(x=>x[1]&&x[1].cap>0), em=L.find(x=>x[0]==="sends"), o=L.length-(em?1:0); return L.length?[["Your limits",(em?f(em[1].cap)+" emails"+(o?" and "+o+" other limit"+(o===1?"":"s"):""):o+" limit"+(o===1?"":"s"))+" go back to Available"]]:[]})(),kv?[kv]:[],[["To reconnect","Send a new request or use an access code from "+nm/* vB P2 fix12-g2 : G2-97 *//* vB P2 fix4-C : item 7 *//* vB P2 fix2-s12 */]]))/* vB P2 fix3-L4 : E130 *//* vB P2 fix-s07: disconnect 2, 3 */+ho,
    `<button class="shd-button shd-button--tertiary" data-mclose>Cancel</button><button class="shd-button shd-button--danger" data-cnxdisc>${ho?"Hand over and disconnect":"Disconnect"}</button>`,"cnx-m"+(ho?" ac ho-cm hx":kv?" modal--640":" modal--450"))}   /* vB P2 fix2-s12 */
  if(modal.kind==="cnxho"){const A=CNX_KNOWN[modal.dom], x=A&&A.with[modal.i], c=x&&byId[x.me]; if(!x) return "";   /* vB P2 fix4-C : item 6, the confirm opens whether or not the agency has a workspace here */   /* vB P2 handover: B10, C7, the client's Owner removes the agency */
   modal.ho=modal.ho||{}; const kv=c?hoCliKv(c,modal.ho,true):null, ho=kv||!c?"":hoCliRowHTML(c,modal.ho,HO_AG(x),true);   /* vB P2 fix-s12 */
@@ -19025,7 +19083,7 @@ function cnxModalWire(L){
   cnxStepsWire(L);
   L.querySelectorAll("[data-cnxeans]").forEach(b=>b.onclick=()=>{const a=b.dataset.cnxeans, v=modal&&modal.val; modal=null; renderModal();   /* vB P2 connect-edges: the answers' actions (A1, A4, A5) */
    if(a==="open")   /* vB P2 fix2-s04 : ans-own 1, the same steps as the row's Open workspace button (data-enter) */{ctx=b.dataset.id; if(view.name==="settings")view={name:"clients"}; cView="sequences"; inMod="sequences"; openProspect=null;openSeq=null;openReply=null; render()}
-   else if(a==="resend"){const r=CNX.reqs.find(x=>x.email.toLowerCase()===String(v).toLowerCase()); if(r) cnxResend(r)}});
+   else if(a==="resend"){const r=CNX.reqs.find(x=>x.email.toLowerCase()===String(v).toLowerCase()); if(r) cnxResend(r); else if(v){const r2=cnxSend(v); receipt("dash",`Request sent to ${cnxEsc(v)}.`,()=>{const i=CNX.reqs.indexOf(r2); if(i>-1) CNX.reqs.splice(i,1); logAct(null,`Cancelled the request to ${v}`); render()},`sent a request to ${v}`); render()}/* vB P2 fix12-g2 : G2-86 */}});
   if(ok) ok.onclick=()=>{const v=(inp.value||"").trim();
    const ans=!v?{msg:"Enter the client's Account Owner email or access code."}:v.indexOf("@")<0?cnxUseCode(v):!validEmail(v)?{msg:"Enter a valid email address."}:cnxCheck(v);
    if(ans){if(ans.done) return; modal=Object.assign({},modal,{val:v,err:ans.msg,calm:ans.calm,steps:ans.steps}); renderModal(); return}   /* vB P2 connect-edges: A15 done, A4/A5 calm */
@@ -19222,7 +19280,7 @@ function cnxBoot(){const s=CNX_HS; if(!s) return; const nw=byId.nw, hl=cnxOwnLis
 
 const HASHX=(()=>{const raw=decodeURIComponent(location.hash.replace(/^#/,""));const p={};let route="";
  raw.split("&").filter(Boolean).forEach(seg=>{const i=seg.indexOf("="),k=i<0?seg:seg.slice(0,i),v=i<0?"":seg.slice(i+1);
-  if(k==="as"||k==="guide"||k==="slow"||k==="chrome"||k==="model"||k==="cols"||k==="from"||k==="plan"||/^ws(q|status|usage|team|client|sort|page|size)$/.test(k)||/^ul(q|status|usage|sort|page|size)$/.test(k)){p[k]=v;return}   /* vE E022: the Limits table's keys */   /* vE E021: the list's state */ if(!route) route=seg});
+  if(k==="as"||k==="guide"||k==="slow"||k==="chrome"||k==="model"||k==="cols"||k==="from"||k==="plan"||/^ws(q|status|usage|team|client|sort|page|size)$/.test(k)||/^ul(q|status|usage|sort|page|size)$/.test(k)||/^(act(q|ws|by|ty|date|page|size)|pp(q|group|inv|ws|role|page|size))$/.test(k)/* vB P2 fix13-state : Activity and Users keys */){p[k]=v;return}   /* vE E022: the Limits table's keys */   /* vE E021: the list's state */ if(!route) route=seg});
  return {route,p}})();
 /* vE E029, 23 Oct 2026: one role model (Hitesh's final setup); the access model switch and `model=atm` are gone. */
 const H0=HASHX.route?"#"+HASHX.route:"";
@@ -19336,7 +19394,7 @@ function pgBar(p,N,size,cur,pages){
 function wslPager(N){if(N<=RA_SIZES[0]) return ""; const g=pageOf("clients",N,WS_SIZE); return pgBar("ws",N,WS_SIZE,g.p,g.n)}
 /* the hash: wsq (encoded twice, since HASHX decodes the whole hash before it splits), wsstatus, wsusage, wsteam,
    wsclient (comma lists), wssort (col-asc or col-desc), wspage and wssize; defaults are left out */
-const WSL_KEYS=["wsper","wscols"/* vB P2 ws-table-ve: read by nothing, only stripped from an old link */,"wsq","wsstatus","wsusage","wsteam","wsclient","wssort","wspage","wssize","ulq","ulstatus","ulusage","ulsort","ulpage","ulsize"];   /* vE E022: ul*, the Limits table */
+const WSL_KEYS=["wsper","wscols"/* vB P2 ws-table-ve: read by nothing, only stripped from an old link */,"wsq","wsstatus","wsusage","wsteam","wsclient","wssort","wspage","wssize","ulq","ulstatus","ulusage","ulsort","ulpage","ulsize","actq","actws","actby","actty","actdate","actpage","actsize","ppq","ppgroup","ppinv","ppws","pprole","pppage","ppsize"/* vB P2 fix13-state */];   /* vE E022: ul*, the Limits table */
 function wslParts(){const S=HSORT.ws, o=[];
  if(cliQ.trim()) o.push("wsq="+encodeURIComponent(encodeURIComponent(cliQ)));
  WSF_DEF.forEach(([k])=>{if(WSF[k].length) o.push("ws"+k+"="+WSF[k].map(encodeURIComponent).join(","))});
@@ -19350,10 +19408,10 @@ function wslParts(){const S=HSORT.ws, o=[];
  if((PAGE.ul||1)>1) o.push("ulpage="+PAGE.ul);
  if(UL_SIZE!==25) o.push("ulsize="+UL_SIZE);
  return o}
-const wslHash=()=>location.hash.replace(/^#/,"").split("&").filter(s=>s&&WSL_KEYS.indexOf(s.split("=")[0])<0).concat(wslParts()).join("&");
-const wslSnap=()=>({/* vB P2 ws-table-ve */q:cliQ,f:JSON.parse(JSON.stringify(WSF)),sort:HSORT.ws?Object.assign({},HSORT.ws):null,pg:PAGE.clients||1,size:WS_SIZE,uq:ulQ,uf:JSON.parse(JSON.stringify(ULF)),us:HSORT.ul?Object.assign({},HSORT.ul):null,up:PAGE.ul||1,uz:UL_SIZE,lim:view.name==="limits"});   /* vE E022: and the Limits table's; lim says which screen the entry is */
+const wslHash=()=>location.hash.replace(/^#/,"").split("&").filter(s=>s&&WSL_KEYS.indexOf(s.split("=")[0])<0).concat(wslParts(),wslP2Parts(wslScr())/* vB P2 fix13-state */).join("&");
+const wslSnap=()=>({/* vB P2 ws-table-ve */q:cliQ,f:JSON.parse(JSON.stringify(WSF)),sort:HSORT.ws?Object.assign({},HSORT.ws):null,pg:PAGE.clients||1,size:WS_SIZE,uq:ulQ,uf:JSON.parse(JSON.stringify(ULF)),us:HSORT.ul?Object.assign({},HSORT.ul):null,up:PAGE.ul||1,uz:UL_SIZE,lim:view.name==="limits",scr:wslScr(),a:wslActSnap(),pp:wslPpSnap()/* vB P2 fix13-state */});   /* vE E022: and the Limits table's; lim says which screen the entry is */
 function wslApply(s){/* vB P2 ws-table-ve */ cliQ=s.q||""; wsfReset(); WSF_DEF.forEach(([k])=>{WSF[k]=((s.f||{})[k]||[]).slice()}); HSORT.ws=s.sort||null; PAGE.clients=s.pg||1; WS_SIZE=s.size||25;
- ulQ=s.uq||""; ulfReset(); ULF_DEF.forEach(([k])=>{ULF[k]=((s.uf||{})[k]||[]).slice()}); HSORT.ul=s.us||null; PAGE.ul=s.up||1; UL_SIZE=s.uz||25}   /* vE E022 */
+ ulQ=s.uq||""; ulfReset(); ULF_DEF.forEach(([k])=>{ULF[k]=((s.uf||{})[k]||[]).slice()}); HSORT.ul=s.us||null; PAGE.ul=s.up||1; UL_SIZE=s.uz||25; wslP2Apply(s)/* vB P2 fix13-state */}   /* vE E022 */
 /* "push" (a filter, a sort, a page): a new history entry; "type": the first keystroke of a search pushes, the rest replace it;
    "replace": the current entry. Before the first push the entry being left keeps the state it had (WSL_LAST). */
 function wslSync(mode){
@@ -19378,11 +19436,64 @@ function wslRead(){const raw=location.hash.replace(/^#/,"").split("&"), g=k=>{co
  const uz=+g("ulsize"); if(RA_SIZES.indexOf(uz)>-1) UL_SIZE=uz;
  const up=+g("ulpage"); if(up>0) PAGE.ul=Math.floor(up);
  WSL_LAST=wslSnap()}
+/* vB P2 fix13-state : G3-41, G3-32b. Activity and Users keep page, size, filters and search in the link, as the Workspaces list does
+   (actq actws actby actty actdate actpage actsize; ppq ppgroup ppinv ppws pprole pppage ppsize; defaults left out; q and list items
+   are encoded twice). Only the screen being shown writes its keys; leaving it strips them. A render watcher pushes a history entry
+   for a filter or a page, replaces it while typing, so Back and a reload both land on the same list. */
+const WSLP={scr:"",key:"",noq:"",skip:false};
+const wslScr=()=>ctx==="agency"&&!asClient?(view.name==="activity"?"act":view.name==="people"?"pp":""):"";
+const wslActSnap=()=>{const S=ACTV.page; return {ws:S.ws&&S.ws.slice(),by:S.by&&S.by.slice(),ty:S.ty&&S.ty.slice(),date:S.date||null,pg:S.pg||1,sz:S.sz||25,q:S.q||""}};
+const wslPpSnap=()=>({q:PP.q,ws:PP.ws==="all"?"all":PP.ws.slice(),role:PP.role==="all"?"all":PP.role.slice(),tab:PP.tab,inv:!!PP.inv,p:FX8.pp.p,sz:FX8.pp.sz});
+function wslP2Apply(s){WSLP.skip=true;
+ if(s.a){Object.assign(ACTV.page,{ws:s.a.ws||null,by:s.a.by||null,ty:s.a.ty||null,date:s.a.date||null,pg:s.a.pg||1,sz:s.a.sz||25,q:s.a.q||"",qr:null,n:20}); ACTV.open=null; ACTV.dateOpen=false}
+ if(s.pp){const P=s.pp; PP.q=P.q||""; PP.ws=P.ws||"all"; PP.role=P.role||"all"; PP.tab=P.tab||"all"; PP.inv=!!P.inv; PP.menu=null; PP.wsKeep=null; Object.assign(FX8.pp,{p:P.p||1,sz:P.sz||25,sig:null,want:(P.p||1)>1?P.p:0})}}
+function wslP2Parts(scr){const o=[], E=x=>encodeURIComponent(encodeURIComponent(x)), L=(k,A)=>{if(A&&A!=="all"&&A.length) o.push(k+"="+A.map(E).join(","))};
+ if(scr==="act"){const S=ACTV.page;
+  if((S.q||"").trim()) o.push("actq="+E(S.q.trim()));
+  L("actws",S.ws); L("actby",S.by); L("actty",S.ty);
+  if(S.date) o.push("actdate="+S.date);
+  if((S.pg||1)>1) o.push("actpage="+S.pg);
+  if(S.sz!==25) o.push("actsize="+S.sz)}
+ if(scr==="pp"){
+  if((PP.q||"").trim()) o.push("ppq="+E(PP.q.trim()));
+  if(PP.tab!=="all") o.push("ppgroup="+PP.tab);
+  if(PP.inv) o.push("ppinv=1");
+  [["ppws",PP.ws],["pprole",PP.role]].forEach(([k,A])=>{if(A!=="all") o.push(A.length?k+"="+A.map(E).join(","):k+"=none")});
+  if(FX8.pp.p>1) o.push("pppage="+FX8.pp.p);
+  if(FX8.pp.sz!==25) o.push("ppsize="+FX8.pp.sz)}
+ return o}
+/* boot: the link's Activity or Users state, read after the demo states have built their screens */
+function wslP2Boot(){const raw=location.hash.replace(/^#/,"").split("&"), g=k=>{const x=raw.find(y=>y.split("=")[0]===k); return x==null?null:x.slice(k.length+1)},
+  D=x=>{try{return decodeURIComponent(decodeURIComponent(x))}catch(e){return ""}}, LS=v=>v.split(",").map(D).filter(Boolean), has=A=>A.some(k=>g(k)!=null);
+ if(CLIENT_SESSION||asClient) return;
+ const sz=(k)=>{const z=+g(k); return RA_SIZES.indexOf(z)>-1?z:25}, pg=(k)=>{const p=Math.floor(+g(k)); return p>0?p:1};
+ if(has(["actq","actws","actby","actty","actdate","actpage","actsize"])){
+  ctx="agency"; asClient=false; inMod=null; openSeq=null; openProspect=null; openReply=null; view={name:"activity"};
+  const q=g("actq"), ty=g("actty"), dt=g("actdate"), ws=g("actws"), by=g("actby");
+  Object.assign(ACTV.page,{ws:ws?LS(ws):null,by:by?LS(by):null,ty:ty?LS(ty).filter(x=>ACT_TYPES.some(t=>t[0]===x)):null,date:dt&&ACT_DATES.some(d=>d[0]===dt&&d[0]!=="all"&&d[0]!=="cu")?dt:null,
+   q:q!=null?D(q).trim():"",qr:null,pg:pg("actpage"),sz:sz("actsize"),n:20});
+  if(ACTV.page.ty&&!ACTV.page.ty.length) ACTV.page.ty=null; ACTV.open=null; ACTV.dateOpen=false}
+ else if(has(["ppq","ppgroup","ppinv","ppws","pprole","pppage","ppsize"])){
+  ctx="agency"; asClient=false; inMod=null; openSeq=null; openProspect=null; openReply=null; view={name:"people"};
+  const q=g("ppq"), gr=g("ppgroup"), W=g("ppws"), R=g("pprole"), A=v=>v==null?"all":v==="none"?[]:LS(v);
+  PP.q=q!=null?D(q):""; PP.tab=gr==="team"||gr==="clients"?gr:"all"; PP.inv=g("ppinv")==="1"; PP.ws=A(W); PP.role=A(R);
+  Object.assign(FX8.pp,{p:pg("pppage"),sz:sz("ppsize"),sig:null,want:pg("pppage")>1?pg("pppage"):0})}
+ else return;
+ WSLP.scr=wslScr(); WSLP.key=wslP2Parts(WSLP.scr).join("&"); WSLP.noq=WSLP.key; WSLP.skip=false; WSL_LAST=wslSnap()}
+/* every render: a changed key is a history step (a filter or page), the first keystroke of a search pushes and the rest replace it,
+   entering the screen stamps the entry so Back can return to it, leaving it strips the keys */
+function wslP2Watch(){const scr=wslScr(), parts=scr?wslP2Parts(scr):[], key=parts.join("&"), noq=parts.filter(x=>!/^(actq|ppq)=/.test(x)).join("&");
+ if(WSLP.skip){WSLP.skip=false; WSLP.scr=scr; WSLP.key=key; WSLP.noq=noq; if(scr){WSL_LAST=wslSnap(); if(key) wslSync("replace")} return}
+ if(scr===WSLP.scr&&key===WSLP.key){if(scr) WSL_LAST=wslSnap(); return}
+ const was=WSLP.scr, hadKey=WSLP.key!=="", qOnly=!!scr&&scr===was&&noq===WSLP.noq; WSLP.scr=scr; WSLP.key=key; WSLP.noq=noq;
+ if(scr!==was&&scr&&history.state&&history.state.sh!=="wsl") return;   /* another screen's own history entry stays as it is */
+ wslSync(scr!==was?(was&&hadKey?"push":"replace"):qOnly?"type":"push")}
+{const _rP2=render; render=function(){const o=_rP2.apply(this,arguments); try{wslP2Watch()}catch(e){console.error(e)} return o}}
 /* Back and Forward: the entry's list state, on Home */
 window.addEventListener("popstate",e=>{const st=e.state; if(!st||st.sh!=="wsl"||!st.s) return;
  SH_SKIP=true; clearTimeout(window.__wslSkipT); window.__wslSkipT=setTimeout(()=>{SH_SKIP=false},80);
  wslApply(st.s); WSL_LAST=st.s; WSF_OPEN=null; WSF_Q=""; ULF_OPEN=null;
- const tv=st.s.lim?{name:"limits"}:homeView();   /* vE E022: Limits or Home, as the entry was made */
+ const tv=st.s.lim?{name:"limits"}:st.s.scr==="act"?{name:"activity"}:st.s.scr==="pp"?{name:"people"}:homeView()/* vB P2 fix13-state */;   /* vE E022: Limits or Home, as the entry was made */
  if(ctx!=="agency"||view.name!==tv.name){ctx="agency";asClient=false;view=tv}
  render()});
 function wsfClose(focus){const k=WSF_OPEN; if(!k) return; WSF_OPEN=null; WSF_Q=""; render(); if(focus){const t=document.querySelector('[data-wsft="'+k+'"]'); if(t) t.focus()}}
@@ -20237,12 +20348,12 @@ function pnHdHTML(p){const exp=p.invited&&invExpired(p.invited);   /* vE E129: t
  const I=pnMenuItems(p);
  const menu=PN.menu&&I.length?`<div class="menu pn-menu" role="menu">${I.map(([k,l,why])=>`<button type="button" role="menuitem" class="menu-i${k==="rm"?" is-rm":""}${why?" u-tip":""}"${why?` aria-disabled="true" title="" data-uwtip="${why}"`:` data-pnmi="${k}"`}><span class="menu-l">${l}</span></button>`).join("")}</div>`:"";
  const more=I.length?`<span class="pn-morew"><button type="button" class="pn-ib pn-more" data-pnmore aria-haspopup="menu" aria-expanded="${!!PN.menu}" aria-label="More actions for ${invEsc(p.name)}">${PN_DOTS}</button>${menu}</span>`:"";
- return `<div class="pn-hd"><div class="pn-top${p.kind==="team"||p.named||resend?"":" pn-top--one"}"><div class="pn-id">${(p.kind==="client"&&!p.named?ppAvG:ppAv)(p.initials,PP_AV,40,!!p.invited)}<div class="pn-who"><div class="pn-nl"><h2 class="pn-nm" id="pnTitle">${invEsc(p.name)}${p.me?' <span class="pn-you">(you)</span>':""}</h2>${tag}</div>${p.kind==="team"||p.named?`<div class="pn-em">${invEsc(p.email)}</div>`:""}
-  ${resend?`<div class="pn-meta">${resend}</div>`:""}</div></div>
+ return `<div class="pn-hd"><div class="pn-top${p.kind==="team"||p.named||resend?"":" pn-top--one"}"><div class="pn-id">${(p.kind==="client"&&!p.named?ppAvG:ppAv)(p.initials,PP_AV,40,!!p.invited)}<div class="pn-who"><div class="pn-nl"><h2 class="pn-nm" id="pnTitle">${invEsc(p.name)}${p.me?' <span class="pn-you">(you)</span>':""}</h2>${p.invited&&!p.disabled?"":tag/* vB P2 fix12-g3 : G3-15 : the tag moves to the Resend line */}</div>${p.kind==="team"||p.named?`<div class="pn-em">${invEsc(p.email)}</div>`:""}
+  ${resend?`<div class="pn-meta">${tag}${resend}</div>`:""}</div></div>
   <div class="pn-tr">${!PN.ed&&!pnEdWhy(p)?`<button type="button" class="shd-button shd-button--secondary pn-edit" data-pnedit aria-label="Edit">${PN_PEN}<span class="pn-edl">Edit</span></button>`:""}${more}<button type="button" class="pn-x" data-pnclose aria-label="Close">${PN_X}</button></div></div></div>`}
 /* vE E129: Role, read-only until Edit role. Edit role is off, with the reason on hover and focus, wherever the role cannot change today */
 const PN_SELF_WHY="Transfer ownership to change your role.";
-const pnEdWhy=p=>personCanEdit(p)?"":p.me?PN_SELF_WHY:PX_LOCK_WHY();
+const pnEdWhy=p=>personCanEdit(p)?"":p.me?(p.owner?PN_SELF_WHY:"You can't change your own role."/* vB P2 fix12-g3 : G3-12 */):PX_LOCK_WHY();
 const pnEdBtn=why=>`<button type="button" class="linkbtn pn-lb pn-edr${why?" u-tip":""}"${why?` aria-disabled="true" title="" data-uwtip="${why}"`:" data-pnedit"}>Edit role</button>`;
 function pnRoleHTML(p){const d=PA_ED.d; if(d.side!=="team") return ""; const why=pnEdWhy(p);   /* vE E154: a field, off until Edit */
  const roles=(ME().role==="Owner"?["Owner"]:[]).concat(["Admin","Member"]);
@@ -20278,7 +20389,7 @@ function pnKeyOf(a){if(a.id) return "#"+CSS.escape(a.id); const dd=a.closest(".d
 function pnPaint(){let L=document.getElementById("pnLayer");
  if(PN&&(asClient||ctx!=="agency"||!canI("members")||PN.host!==pnHost())){PN=null; PA_ED=null}
  const p=pnPerson();
- if(!PN||!p){PN=null; if(L) L.remove(); document.body.classList.remove("pn-on"); document.querySelectorAll(".pn-sel").forEach(x=>x.classList.remove("pn-sel")); return}
+ if(PN&&p) PN.nm=p.kind==="client"&&!p.named?p.email:p.name; const gone=PN&&!p&&PN.nm; if(!PN||!p){PN=null; if(gone) setTimeout(()=>{receipt("people",gone+" was removed from the account.",null,gone+" was removed from the account"); RECEIPT.variant="neutral"; render()},0);/* vB P2 fix12-g3 : G3-21c */ if(L) L.remove(); document.body.classList.remove("pn-on"); document.querySelectorAll(".pn-sel").forEach(x=>x.classList.remove("pn-sel")); return}
  if(!PA_ED||PA_ED.key!==p.key) PA_ED=pxStart(p);
  const first=!L; if(!L){L=document.createElement("div"); L.id="pnLayer"; document.body.appendChild(L)}
  const bd=L.querySelector(".pn-bd"), sc=bd?bd.scrollTop:0, a=document.activeElement, fk=PN.focus||(a&&L.contains(a)?pnKeyOf(a):null), qv=(L.querySelector("[data-pnq]")||{}).value||"";
@@ -20324,7 +20435,7 @@ function pnWire(L,p){const d=PA_ED.d;
   if(D.pncancel!=null){PA_ED=pxStart(p); PN.pick=false; PN.ed=false; PN.focus=["[data-pnedit]","[data-pnclose]"]; pnPaint(); return}
   if(D.pnsave!=null){pnSave(); return}
   if(D.pnreset!=null){ppToast(`Reset link sent to ${p.email}. It works for 24 hours.`,null,"reset link sent"); render(); return}
-  if(D.pnresend!=null){INVITED[p.kind==="team"?"t:"+p.k:p.key]="just now"; ppToast(`Invite resent to ${p.email}.`,null); render(); return}
+  if(D.pnresend!=null){INVITED[p.kind==="team"?"t:"+p.k:p.key]="just now"; actResent(p.kind==="client"?p.email:p.name);/* vB P2 fix12-g3 : G3-16 */ ppToast(`Invite resent to ${p.email}.`,null); render(); return}
   if(D.pntrcancel!=null){transferCancel(); return}}}
 function pnMenuDo(p,k){const d=PA_ED.d;
  if(k==="side"){if(d.side!==p.kind) PA_ED=pxStart(p); else pxPick(p,d.side==="client"?"Member":INV_LEVEL_DEFAULT); PN.ed=PA_ED.d.side!==p.kind; PN.focus="[data-pnside0]"; pnPaint(); return}
@@ -20503,6 +20614,7 @@ window.addEventListener("hashchange",()=>{if(SH_SKIP) return; location.reload()}
  eaBoot();   /* vB P2 email-accounts */
  wqBoot();   /* vB P2 work-queue */
  actBoot();   /* vB P2 activity */
+ wslP2Boot();   /* vB P2 fix13-state */
  demoRestoreScreen()}
 render();
 if(demoKeepScroll){const pg=el("page");setTimeout(()=>{pg.scrollTop=demoKeepScroll},260)}
@@ -21777,6 +21889,8 @@ button.rmt-who:hover{color:#1D4ED8;text-decoration:underline;text-underline-offs
 .ra-pg{height:40px;display:flex;justify-content:flex-end;align-items:center;gap:20px;margin-top:12px;padding:0 24px;background:#fff;border:1px solid #D1D5DB;border-radius:4px;box-shadow:0 0 10px 0 rgba(4,21,76,.08)}
 .ra-pg p,.ra-pg-m{margin:0;font-size:14px;line-height:20px;font-weight:400;color:#1F2937}
 .ra-pg-m{display:none;margin-right:auto}
+/* vB P2 fix12-g4 : G4-08 Analytics pager: "1-25 of 107" on the left, no size picker (production tanstack-table/table-pagination.tsx:92-118) */
+.rp-pg .ra-pg-m{display:block}
 .ra-pg-c{display:flex;align-items:center;gap:8px}
 .ra-pg-c .dd{width:74px}.ra-pg-c .dd-trig{height:24px;padding:0 8px;gap:4px;font-size:14px;line-height:20px}
 .ra-pg .dd-menu{top:auto;bottom:calc(100% + 4px)}
@@ -24685,6 +24799,7 @@ button.hdr-chip{cursor:pointer}
 .prm-ws>span:last-child{min-width:0}
 .prm-ws b{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;line-height:20px}
 .prm-ws i{line-height:18px}
+.prm-ws b{white-space:normal;overflow:visible;text-overflow:clip;overflow-wrap:anywhere}/* vB P2 fix12-g3 : G3-38 */
 .prm-to .dd-menu{z-index:30}
 .hx-r .px-fld .inv-help{margin-top:8px}
 .pacc-r.hx-r{align-items:start}
@@ -24824,6 +24939,7 @@ body .pp-row .pp-type,body .pp-row .pp-roletxt,body .pp-row .pp-seen,body .pp-ro
 body .pp-row .pp-type,body .pp-row .pp-roletxt,body .pp-row .pp-seen{color:#1F2937}
 body .pp-row .pp-roletxt.sub{color:#6B7280}body .pp-row .pp-seen.is-never{color:#6B7280}
 body .pp-row .pp-person i{font-size:12px;line-height:20px;font-weight:400;color:#4B5563}
+.pp-row .pp-person b,.pp-row .pp-person i{white-space:normal;overflow:visible;text-overflow:clip;overflow-wrap:anywhere}/* vB P2 fix12-g3 : G3-27 */
 body .pp-row .pp-st+.linkbtn{font-size:14px;line-height:20px}
 .ulr-t.ulr-tp td.ulr-pc{font-weight:400}   /* the pace line keeps 400: "Disabled, holds 10,000" has to fit its 192px column at 1024 (E045) */
 /* vE E075 */
@@ -26461,6 +26577,8 @@ tr.cnx-pend>td{height:67px;box-sizing:border-box}   /* vB P2 fix-s04 : sent 1, o
 .apov-dlg>*{max-height:calc(100vh - 90px)!important;width:100%}
 #apToast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);z-index:1400;font-family:Inter,sans-serif;pointer-events:none}
 #apToast>*{pointer-events:auto}
+/* vB P2 fix12-g4 : G4-13 on Email Accounts the toast sits above the 40px pager and its 24px gap */
+body:has(.ea-pg) #apToast{bottom:64px}
 #apMenu,#apExp,#apExpDd,#apLogDd{font-family:Inter,sans-serif}
 #apMenu [data-ap]:hover,#apExpDd [data-ap]:hover,#apLogDd [data-ap]:hover{filter:brightness(.97)}
 .apx-pg [data-ap^="row|"]:hover,.apx-pg [data-ap^="lrow|"]:hover{background-color:#f9fafb}
@@ -26934,6 +27052,8 @@ body:has(.ea-pgr) #demoPill{bottom:56px}   /* the prototype's Demo pill clears p
 .ea-pgr-sep{width:1px;height:20px;background:#D1D5DB}
 .ea-pgr input{width:63px;height:32px;box-sizing:border-box;padding:0 11px;border:1px solid #D9D9D9;border-radius:4px;font:400 14px/22px Inter,sans-serif;color:#595959;outline:none}
 .ea-pgr input:focus{border-color:#1D4ED8}
+/* vB P2 fix12-g4 : G4-06 the same red box as Analytics (.ra-pg-in.is-err) */
+.ea-pgr input.is-err{border-color:#B91C1C;box-shadow:0 0 0 3px #FEE2E2}
 .ea-pgr-l{display:flex;align-items:center;margin:0;padding:0;list-style:none}
 .ea-pgr-l li+li{margin-left:8px}
 .ea-pgr-a{min-width:23px;height:24px;box-sizing:border-box;padding:5px 8px;border:0;border-radius:4px;background:none;color:#595959;font:400 14px/14px Inter,sans-serif;cursor:pointer;display:flex;align-items:center;justify-content:center}
@@ -27135,7 +27255,8 @@ tr.ulr-tr.dn-hl:not(.is-off)>td{background:transparent!important}
 .act-ms input::placeholder{color:#6B7280}
 .act-ml{max-height:288px;overflow-y:auto;margin:0;padding:0;list-style:none}
 .act-mo{display:flex;align-items:center;gap:8px;height:32px;padding:6px 16px;color:#1F2937;font:500 14px/20px Inter,sans-serif;cursor:pointer;white-space:nowrap;overflow:hidden}
-.act-mo span{min-width:0;overflow:hidden;text-overflow:ellipsis}.act-mo .ac-dis{flex:none}/* vB P2 fix3-L6 : E164 */
+.act-mo span{min-width:0;overflow:hidden;text-overflow:ellipsis}
+.act-mo{height:auto;min-height:32px;white-space:normal}.act-mo span:not(.ac-dis){overflow:visible;text-overflow:clip;overflow-wrap:anywhere}.act-nr{padding:6px 16px;font:400 14px/20px Inter,sans-serif;color:#6B7280}/* vB P2 fix12-g3 : G3-50 : options wrap; G3-52 : no-match line */.act-mo .ac-dis{flex:none}/* vB P2 fix3-L6 : E164 */
 .act-mo:hover{background:#EFF6FF}
 .act-mf{display:flex;align-items:center;justify-content:space-between;height:48px;padding:8px 16px;border-top:1px solid #E5E7EB}
 .act-mf label{display:flex;align-items:center;gap:8px;font:400 14px/20px Inter,sans-serif;color:#1F2937;cursor:pointer}
@@ -27319,6 +27440,16 @@ document.addEventListener("click",e=>{const b=e.target.closest&&e.target.closest
 /* Actions is exactly 322px here (in the full-width card the percent widths leave it more), so its 298px label and a pending row's
    298px block need the cell's left 12px; the buttons are right-aligned and do not move */
 .dwrap-wq .home-tbl.ws-tbl th.th-acts,.dwrap-wq .home-tbl.ws-tbl td.wsact{padding-left:0}
+/* vB P2 fix12-g1 : G1-07 the Actions header stays fixed with the other four */
+.home-tbl th.th-acts{position:sticky}
+/* vB P2 fix12-g1 : G1-08 a name with no spaces breaks anywhere, and the Connected tag sits beside it */
+.home-tbl .ws-nm .cn{overflow-wrap:anywhere;word-break:break-word}
+/* vB P2 fix12-g1 : G1-28 a long workspace name wraps, never cut, on the page and in the panel */
+.wq-t .wq-c1{max-width:300px}.wq-wsn{overflow:visible;text-overflow:clip;white-space:normal;overflow-wrap:anywhere}
+.wqp-m{overflow:visible;text-overflow:clip;white-space:normal;overflow-wrap:anywhere}
+/* vB P2 fix12-g1 : G1-60 an address wraps in every bell event */
+.bell-c .bell-em{white-space:normal;overflow-wrap:anywhere}
+.bell-pop:focus{outline:none}
 /* vB P2 ws-table-ve css end */
 
 /* vB P2 portal: the bring-in pop-up (no refusal state: limits arrive with their quota). Table type and rules as Usage & limits (.ul-t, production's current table), checkbox as
@@ -27368,7 +27499,26 @@ input.ptl-cb:focus-visible{outline:2px solid #1D4ED8;outline-offset:2px}
 /* vB P2 fix9-portal : G5-20, ticked count on the search row, right-aligned, 14px as the table's cells */
 .ptl-sq{display:flex;align-items:center;justify-content:space-between;gap:16px}
 .ptl-sq .ptl-tk{flex:none;font-size:14px;line-height:20px;font-weight:500;color:#4B5563;white-space:nowrap}
+/* vB P2 fix13-state : G5-25, the count with Select all and Clear all beside it; the shared pager closes the list like the Workspaces card's */
+.ptl-tkw{display:flex;align-items:center;gap:16px;flex:none}
+.modal.ptl-m.ptl-m--p{width:min(960px,94vw)}   /* the shared bar needs the room it has on the pages */
+.modal.ptl-m--p .ra-pg{white-space:nowrap}
+.modal.ptl-m--s .ra-pg{flex:none;margin:0;border:0;border-top:1px solid #d1d5db;border-radius:0;box-shadow:none}
 .ptl-t tr.ptl-none td{text-align:center;color:#4B5563}
+/* vB P2 fix12-g5 : G5-22 names and emails wrap inside the Account column (E071) */
+.ptl-n,.ptl-e{overflow:visible;text-overflow:clip;white-space:normal;overflow-wrap:anywhere}
+.ptl-t tr.ptl-none .linkbtn{font-size:14px;line-height:20px;margin-left:4px}
+/* vB P2 fix12-g5 : G5-14 a long URL breaks anywhere inside the delete dialog */
+.apov-dlg .axe6{overflow-wrap:anywhere;word-break:break-all}
+/* vB P2 fix12-g5 : G5-08 production's Load More under the deliveries (my-4 = 16px above and below) */
+.apx .ac-lmore{align-self:flex-start;margin:16px 0}
+/* vB P2 fix12-g5 : G5-10 search on top of a long Workspaces list; the list scrolls under it */
+.ac-ddq{position:sticky;top:0;z-index:1;padding:8px 8px 4px;background:#fff}
+.ac-dd [hidden]{display:none!important}
+.ac-ddq input{box-sizing:border-box;width:100%;height:32px;padding:0 8px;border:1px solid #D1D5DB;border-radius:4px;font:inherit;font-size:14px;line-height:20px;color:#1F2937;background:#fff}
+.ac-ddq input:focus{outline:none;border-color:#1D4ED8;box-shadow:0 0 0 2px #DBEAFE}
+.ac-ddq input::placeholder{color:#6B7280}
+.ac-dd .ac-none{padding:8px 12px;font-size:14px;line-height:20px;color:#4B5563;list-style:none}
 /* vB P2 fix-shared */
 /* 2: a refused value shows production's red border and ring, also while focused or hovered; a disabled field keeps its plain look */
 input[aria-invalid="true"]:not(:disabled),input[aria-invalid="true"]:not(:disabled):focus,input[aria-invalid="true"]:not(:disabled):hover,textarea[aria-invalid="true"]:not(:disabled),textarea[aria-invalid="true"]:not(:disabled):focus,input.is-err:not(:disabled),input.is-err:not(:disabled):focus,input.is-err:not(:disabled):hover,textarea.is-err:not(:disabled):focus{border-color:#B91C1C!important;box-shadow:0 0 0 3px #FEE2E2!important}
