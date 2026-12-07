@@ -211,7 +211,7 @@ svg{display:block}
 /* 29 Sep 2026, Hitesh: "inside workspace switcher alignment is off". The static tile is a div, so it inherited the rail's 22px line height and stood 14px taller than the button; both now set their own. */
 .ws-btn{line-height:normal}.ws-btn .ws-ctx{line-height:14px}
 .ws-btn .avatar{width:24px;height:24px;font-size:10px}
-.ws-btn svg{color:var(--gray-15)}
+.ws-btn svg{color:var(--gray-11)}
 /* vE E044: E043 let the switcher name wrap; in the 57px rail the name column is 0px wide, so it wrapped one letter per line,
    284px tall, and pushed the footer off the rail (the blank band under "MG" in Hitesh's screenshot). Collapsed it is one clipped line. */
 .sb:not(:hover):not(.is-open) .ws-btn .nm{white-space:nowrap;overflow-wrap:normal;height:20px}
@@ -4165,7 +4165,7 @@ function hdrWsClose(refocus){const M=el("hdrWsm"); if(!M||M.hidden) return; M.hi
 function hdrWsRows(q,here){const t=(q||"").trim().toLowerCase(), cur=here!==undefined?here:ctx==="agency"?view.name==="record"?view.id:view.from:ctx;   /* here: the rail's current workspace (change 356) */
  const L=hdrWsList().filter(c=>wsMatch(c,t));   /* vE E021: the shared rule */
  const check=on=>`<span class="pop-cur${on?"":" hdr-wsnc"}"${on?"":' aria-hidden="true"'}><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg></span>`;   /* the check's 16px column is kept on every row, so the dots line up */
- return L.length?L.map(c=>`<button type="button" class="pop-r hdr-wsr${c.disabled?" is-off":""}" role="menuitemradio" aria-checked="${c.id===cur}" data-hdrws="${c.id}" aria-current="${c.id===cur}"${asClient&&c.disabled?" disabled":""}><span class="avatar av-tint${wsAvCls(c)}" style="--c:${c.colour||AGENCY.colour}">${wsAvIn(c)}</span><span class="t" data-uwcut>${hdrEsc(wsPlain(c))}${wsDup(c)&&c.email?`<span class="hdr-wse">${hdrEsc(c.email)}</span>`:""}</span>${c.disabled?'<span class="pop-tag">Disabled</span>':c.id===OWN_ID?'<span class="pop-tag">You</span>'/* vB P2 fix2-s07: samename 2 */:""}${check(c.id===cur)}</button>`).join("")
+ return L.length?L.map(c=>`<button type="button" class="pop-r hdr-wsr${c.disabled?" is-off":""}" role="menuitem" data-hdrws="${c.id}" aria-current="${c.id===cur}"${asClient&&c.disabled?" disabled":""}><span class="avatar av-tint${wsAvCls(c)}" style="--c:${c.colour||AGENCY.colour}">${wsAvIn(c)}</span><span class="t">${hdrEsc(c.name)}</span>${c.disabled?'<span class="pop-tag">Disabled</span>':""}${check(c.id===cur)}</button>`).join("")/* vB P2 fix14-switcher : workspace rows as Phase 1 */
   :`<p class="sub hdr-wsnone">${t?nrHTML(q):"You haven’t been added to a workspace yet."}</p>`}
 function hdrWsOpen(trig){
  if(HDR_WS&&HDR_WS.trig===trig){hdrWsClose(true); return}
@@ -4348,7 +4348,7 @@ function renderShell(){
     client-role or solo session (fix #20 above) - nothing to set them to. */
  if(!solo&&el("wsBtn")){
    wsAvPaint(el("wsAv"),inC?c:null,inC?initials(c.name):AGENCY.initials,inC?c.colour:AGENCY.colour);   /* change 358 */
-   {const tw=inC?e105Twin(c):"", hp=el("hdrPlace"); el("wsNm").textContent=inC?c.name+tw:AGENCY.name; if(hp) hp.classList.toggle("is-twin",!!tw)}   /* vB P2 r7-client2 : row 43 */
+   el("wsNm").textContent=inC?c.name:AGENCY.name; /* vB P2 fix14-switcher : no agency name added for same-named workspaces, as Phase 1 */
    /* vE E038: on the Account level the trigger shows Account's tile, as the switcher's top row does (the account's
       initials are also Your workspace's) */
    const acct=!inC&&!asClient&&!isNormal()&&!noAdmin(), wa=el("wsAv");   /* vE E159e */ wa.classList.toggle("ws-acct",acct);
@@ -4357,7 +4357,7 @@ function renderShell(){
  /* 29 Sep 2026, Hitesh: the Claude Design switcher: action rows under a rule instead of a boxed button */
  /* "remove manage workspace button from there" (Hitesh, 29 Sep 2026): one action row, Add a workspace */
  el("popAddWrap").hidden=!canAddWs();   /* vE E174 */
- {const w=el("popAddWrap"), b=el("popAdd"), on=cnxCanConnect(); if(w&&!w.querySelector(".cnx-sheet-i")) w.insertAdjacentHTML("afterbegin",cnxSheetRows()); if(w) w.classList.toggle("cnx-two",on&&!addBlock()); if(b){const x=b.querySelector(".cnx-chev"); if(on&&!x) b.insertAdjacentHTML("beforeend",CNX_CHEV); if(!on&&x) x.remove(); if(on){b.setAttribute("aria-haspopup","menu"); b.setAttribute("data-cnxadd","")} else {b.setAttribute("aria-haspopup","true"); b.removeAttribute("data-cnxadd")}}}   /* vB P2 foundation: H1, H4 (two rows on the phone sheet) */
+ /* vB P2 fix14-switcher : Add a workspace is Phase 1's plain button (no chevron, no sheet rows) */
  {const b=el("popAdd"), w=el("popAddWrap"), why=addBlock(); let r=el("popAddWhy"); if(b) b.disabled=!!why;   /* vE E075 fix 20 */
   if(w&&why&&!r){r=document.createElement("p"); r.id="popAddWhy"; r.className="sub pop-addwhy"; w.appendChild(r)} if(r){r.textContent=why; r.hidden=!why}}
  /* nothing to search through when there is one workspace and no clients */
@@ -4452,8 +4452,8 @@ function renderPop(q=""){
     hdrWsRows' order (E021: your own first, then A to Z) and only those this person can open (E029). A search (past 8,
     E021) lists the matches flat, without the Account row. Change 132 holds: no attention tags here. */
  const acur=ctx==="agency"&&!xform;
- el("popL").setAttribute("role","menu"); el("popL").setAttribute("aria-label","Switch workspace");
- el("popL").innerHTML=(t||noAdmin()?"":`<button class="pop-r pop-r--acct" role="menuitemradio" aria-checked="${acur}" data-go="agency" aria-current="${acur}"><span class="pop-ico">${POP_GRID}</span><span class="t">Admin Panel</span><span class="pop-cur${acur?"":" hdr-wsnc"}"${acur?"":' aria-hidden="true"'}>${POP_CHECK}</span></button>`)
+ /* vB P2 fix14-switcher : no menu role on the list, as Phase 1 */
+ el("popL").innerHTML=(t||noAdmin()?"":`<button class="pop-r pop-r--acct" data-go="agency" aria-current="${acur}"><span class="pop-ico">${POP_GRID}</span><span class="t">Admin Panel</span><span class="pop-cur${acur?"":" hdr-wsnc"}"${acur?"":' aria-hidden="true"'}>${POP_CHECK}</span></button>`)
   +`<div class="pop-kids${t||noAdmin()?" pop-kids--q":""}" role="group" aria-label="Workspaces">${hdrWsRows(t,ctx==="agency"?null:ctx)}</div>`;   /* vE E159e: no Admin Panel row, so no tree */
  el("popL").querySelectorAll("[data-go]").forEach(b=>b.onclick=()=>{
    ctx=b.dataset.go;asClient=false;openProspect=null;openSeq=null;openReply=null;
@@ -4477,8 +4477,7 @@ function placePop(){const P=el("pop"), sh=popSheet(), sc=el("popScrim"), home=sh
  const R=el("sbWs").getBoundingClientRect(), below=R.bottom+6, roomBelow=window.innerHeight-below;
  if(roomBelow<320&&R.top>roomBelow){P.style.top="auto";P.style.bottom=Math.round(window.innerHeight-R.top+6)+"px"} else {P.style.bottom="auto";P.style.top=Math.round(below)+"px"}
  P.style.left=Math.max(8,Math.min(Math.round(R.left),window.innerWidth-P.offsetWidth-8))+"px";   /* E038: its real width, not 280 */
- /* vB P2 fix3-L2 : E152, the panel's top edge lands in the gap between two rail items */
- const PL=P.querySelector(".pop-l"); if(PL){PL.style.maxHeight=""; if(P.style.top==="auto"){const top=P.getBoundingClientRect().top; for(const it of document.querySelectorAll("#navList .nav-item")){const q=it.getBoundingClientRect(); if(q.width&&top>q.top+1&&top<q.bottom-1){PL.style.maxHeight=Math.max(120,PL.offsetHeight-(q.bottom+4-top))+"px"; break}}}}}
+ } /* vB P2 fix14-switcher : no inline max-height on the list, as Phase 1 */
 const openPop=auto=>{popOpen=true;const P=el("pop");
  P.hidden=false;el("wsBtn").setAttribute("aria-expanded","true");el("popQ").value="";renderPop();
  placePop();
@@ -18194,8 +18193,7 @@ el("meBtn").onclick=e=>{
   mePopOpen?closeMePop():openMePop()};
 el("wsBtn").onclick=e=>{e.stopPropagation();if(solo)return;popOpen?closePop():openPop()};   /* change 356: the sidebar is the switcher, for a client on two or more workspaces too */
 el("popQ").oninput=e=>renderPop(e.target.value);
-el("popAdd").onclick=()=>{if(!canAddWs())return;   /* vE E174 */ if(cnxCanConnect()){cnxAddOpen(el("popAdd"),cnxPopNew,"beside"); return}   /* vB P2 foundation: H1, the menu opens beside the button */
- closePop();
+el("popAdd").onclick=()=>{if(!canAddWs())return;   /* vE E174 */ closePop(); /* vB P2 fix14-switcher : straight to creating a workspace, as Phase 1 */
  /* a normal user has no Clients screen to be moved to, and moving them out of
     their own workspace before they have agreed to any of this is the wrong
     order. Ask first, from where they are. */
@@ -19265,7 +19263,7 @@ function cnxBoot(){const s=CNX_HS; if(!s) return; const nw=byId.nw, hl=cnxOwnLis
  if(cnxpBoot(s,ag)) return;   /* vB P2 paidby-edges */
  if(["menu","request","modal","sent","own","pastdue","declined","expired"].indexOf(s)>-1){ag(); view=homeView()}
  if(s==="menu"||s==="pastdue") setTimeout(()=>{const b=el("dashAdd"); if(b&&!b.disabled) cnxAddOpen(b,openAddClient,"below",false)},500);
- if(s==="switcher") setTimeout(()=>{const w=el("wsBtn"); if(w) w.click(); setTimeout(()=>{const b=el("popAdd"); if(b&&!b.closest("[hidden]")) cnxAddOpen(b,cnxPopNew,"beside",false)},200)},500);
+ if(s==="switcher") setTimeout(()=>{const w=el("wsBtn"); if(w) w.click()},500); /* vB P2 fix14-switcher : the switcher has no Add menu */
  if(s==="request"||s==="modal"){modal={kind:"cnxconnect"}; setTimeout(renderModal,0)}
  if(s==="notagency") setTimeout(cnxExistOpen,500);   /* H5: vE's "Add a workspace?" first, then W2 */
  if(s==="approve") cnxOpenPage(CNX.reqs[0]);
@@ -19921,19 +19919,19 @@ function e105XWs(a){const A=E105_ACCTS[a], e=e105Email(); if(!A||!e) return [];
 function e105Pop(t,q){const P=el("popL"), A=e105Accts(), e=e105Email();
  const ck=on=>`<span class="pop-cur${on?"":" hdr-wsnc"}"${on?"":' aria-hidden="true"'}>${POP_CHECK}</span>`;
  const av=c=>`<span class="avatar av-tint${wsAvCls(c)}" style="--c:${c.colour||AGENCY.colour}">${wsAvIn(c)}</span>`;
- const row=(go,c,cur)=>`<button type="button" class="pop-r e105-r${c.disabled?" is-off":""}" role="menuitemradio" aria-checked="${cur}" data-e105go="${go}" aria-current="${cur}">${av(c)}<span class="t">${hdrEsc(wsPlain(c))}</span>${c.disabled?'<span class="pop-tag">Disabled</span>':""}${ck(cur)}</button>`;
+ const row=(go,c,cur)=>`<button type="button" class="pop-r e105-r${c.disabled?" is-off":""}" data-e105go="${go}" aria-current="${cur}">${av(c)}<span class="t">${hdrEsc(c.name)}</span>${c.disabled?'<span class="pop-tag">Disabled</span>':""}${ck(cur)}</button>`;
  /* a client-access heading carries that agency's brand when its Whitelabel is on (doc 150: "under that agency's name and brand") */
  const head=(a,id,cl)=>{const wl=cl&&a.a==="home"&&e105HomeWl(); return `<div class="pop-h e105-h" id="${id}">${wl?`<img class="e105-bi" src="${BRAND.icon}" alt="">`:""}<span>${hdrEsc(wl?BRAND.companyName:a.name)}</span></div>`};
  const G=A.map((a,i)=>{const hid="e105h"+i;
   if(a.a==="home"&&a.team){const was=asClient; asClient=false; const W=hdrWsList().filter(c=>wsMatch(c,t)), kids=W.length?hdrWsRows(t,E105X?"":ctx==="agency"?null:ctx):""; asClient=was;
-   const acur=!E105X&&ctx==="agency", adm=t||noAdmin()?"":`<button type="button" class="pop-r pop-r--acct" role="menuitemradio" aria-checked="${acur}" data-e105go="home|agency" aria-current="${acur}"><span class="pop-ico">${POP_GRID}</span><span class="t">Admin Panel</span>${ck(acur)}</button>`;
+   const acur=!E105X&&ctx==="agency", adm=t||noAdmin()?"":`<button type="button" class="pop-r pop-r--acct" data-e105go="home|agency" aria-current="${acur}"><span class="pop-ico">${POP_GRID}</span><span class="t">Admin Panel</span>${ck(acur)}</button>`;
    if(!adm&&!kids) return "";
    return `<div class="e105-g" role="group" aria-labelledby="${hid}">${head(a,hid)}${adm}${kids?`<div class="pop-kids${t||noAdmin()?" pop-kids--q":""}" role="group" aria-label="Workspaces">${kids}</div>`:""}</div>`}
   const W=wsPickOrder((a.a==="home"?e105HomeWs(e):e105XWs(a.a)).filter(c=>wsMatch(c,t))); if(!W.length) return "";   /* vE E144 F23 */
   const cur=c=>a.a==="home"?!E105X&&ctx===c.id:!!E105X&&E105X.a===a.a&&ctx===c.id;
   if(a.normal) return `<div class="e105-g" role="group" aria-label="${hdrEsc(a.name)}">${row(a.a+"|"+W[0].id,W[0],cur(W[0]))}</div>`;
   return `<div class="e105-g" role="group" aria-labelledby="${hid}">${head(a,hid,1)}${W.map(c=>row(a.a+"|"+c.id,c,cur(c))).join("")}</div>`}).filter(Boolean);
- P.setAttribute("role","menu"); P.setAttribute("aria-label","Switch workspace");   /* vB P2 fix2-s01 : switcher 3 */
+ /* vB P2 fix14-switcher : no menu role on the list, as Phase 1 */
  P.innerHTML=G.length?G.join('<div class="e105-sep" role="separator"></div>'):`<p class="sub" style="padding:8px">${t?nrHTML(q):"You haven’t been added to a workspace yet."}</p>`;
  P.querySelectorAll("[data-e105go]").forEach(b=>b.onclick=()=>{const v=b.dataset.e105go, i=v.indexOf("|"); e105Pick(v.slice(0,i),v.slice(i+1))});
  /* a workspace in this account's tree: today's pick (from a workspace it keeps the module); from another account, its Sequences */
@@ -24514,7 +24512,7 @@ button.hdr-chip{cursor:pointer}
 .hdr-wsdd[hidden],.hdr-wsm[hidden],.hdr-wsscrim[hidden]{display:none}
 #hdrWsCur{margin-left:-6px}
 .crumb.hdr-wscur #crumbTail,.crumb.hdr-wscur .hdr-avw--cur{cursor:pointer}
-.hdr-wsr.is-off .t{color:#6B7280}
+.hdr-wsr.is-off .t{color:#9ca3af}
 .hdr-wsr.is-off .avatar{opacity:.5}
 /* needs you: vC's 8px Amber 600 dot, the phone bar's own */
 .hdr-wsdot{width:8px;height:8px;margin-left:auto;border-radius:50%;background:#d97706;flex:none}
@@ -25569,12 +25567,10 @@ table.sqt td:has(>.sq-name){padding-top:12px;padding-bottom:12px}   /* a three-l
 /* ═══ vB P2 foundation: the Add a workspace menu, the request row, the client's page,
    the client's Usage & billing, the checkout. vB P2 no-paid-by: the Paid by column, field and "Paid by client" group are removed. Ported from vA connect-c ═══ */
 .cnx-chev{width:16px;height:16px;flex:none;margin:0 -4px 0 2px}
-.pop-act .cnx-chev{margin:0 0 0 auto;transform:rotate(-90deg);width:16px;height:16px}
 .menu.cnx-addm{position:fixed;top:0;right:auto;width:240px;z-index:1200}
 .menu.cnx-addm .menu-i{font-size:14px;line-height:20px}
 .menu.cnx-addm .menu-i[disabled]{opacity:.45;cursor:not-allowed;background:none}
-.pop-f .cnx-sheet-i{display:none}
-@media (max-width:640px){.pop-f.cnx-two #popAdd{display:none}.pop-f.cnx-two .cnx-sheet-i{display:flex}}
+/* vB P2 fix14-switcher : switcher CSS is Phase 1's again */
 /* the request row */
 .cnx-pav{background:var(--gray-1)!important;border:1px dashed var(--gray-23);color:var(--gray-15);box-sizing:border-box}
 .cnx-pav svg{width:14px;height:14px}
@@ -25668,7 +25664,6 @@ tr.cnx-pend>td{height:67px;box-sizing:border-box}   /* vB P2 fix-s04 : sent 1, o
 /* vB P2 r7-client2 css */
 .apx .ap-acct{margin-left:8px;vertical-align:1px}
 .cnxe-own{min-height:1px}
-.hdr-place.is-twin{max-width:400px}   /* row 43: name and agency, whole */
 /* vB P2 r5-client css */
 .cnxe-none{margin:8px 0 0;font-size:14px;line-height:20px;color:#6B7280}
 .cnxe-agbody>.cnxe-h2+.cnxe-none{margin-top:8px}
@@ -27556,9 +27551,6 @@ input[aria-invalid="true"]:not(:disabled),input[aria-invalid="true"]:not(:disabl
 .grace-bar{font-size:14px}
 .dn-w{padding:0 24px 20px}
 /* switcher 1, 2: the header place label rests while the switcher names the place; a long own name is cut on one line (full name in the tooltip while cut) */
-body:has(#pop:not([hidden])) .hdr-place{visibility:hidden}
-.hdr-wsr .t,.e105-r .t{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.pop-r.hdr-wsr{min-height:40px}
 /* notagency 3: the picture's mini rail is plain grey */
 .ac-side i.on{background:var(--gray-13)}
 .ac-main .ac-nm b{white-space:normal;overflow-wrap:anywhere}
@@ -27608,7 +27600,6 @@ body:has(#pop:not([hidden])) .hdr-place{visibility:hidden}
 .pf-sw:disabled{background:#D1D5DB;cursor:not-allowed}
 .cnxe-tgt[data-cnxewl]{cursor:pointer}
 /* samename 4: the account email under a duplicated name in the switcher */
-.hdr-wse{display:block;font-size:12px;line-height:16px;font-weight:400;color:#6B7280;overflow:hidden;text-overflow:ellipsis}
 /* limits 6: Connected is a type marker, outlined; Disabled stays the filled state chip */
 .ulr-dchip.is-type{background:#fff!important;border-color:#D1D5DB!important}
 /* pastdue-paid 4: a visible reason on the off button (hover and keyboard focus) */
@@ -27660,7 +27651,6 @@ table.sqt td .sq-acts{display:inline-flex;margin:4px 0 0 12px;vertical-align:mid
 .wsa-mi:hover,.wsa-mi:focus{background:#F3F4F6}
 .wsa-mi:focus-visible{outline:2px solid #1D4ED8;outline-offset:-2px}
 /* switcher 4: no space is held back for a tick that is not there */
-.hdr-wsr .pop-cur.hdr-wsnc,.e105-r .pop-cur.hdr-wsnc{display:none}
 .sr-only-live{position:absolute;width:1px;height:1px;margin:-1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
 /* vB P2 fix2-s11: the record Limits / Usage & billing table (two sources) fits its card, numbers right-aligned as on Usage & limits, one percentage style, one dash style */
 .rlt-sheet .ulr-t.ulr-tp.rlt-t2.rlt-two{width:100%;table-layout:fixed}
