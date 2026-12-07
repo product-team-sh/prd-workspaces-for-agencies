@@ -2180,7 +2180,7 @@ function endXform(){
    (the onboarding block, the switcher, the New menu, the Clients empty state
    and the #addclient hash) and a gate on one of them is a gate on none.     */
 /* vE E075 fix 20 (PRD 3.3): Free and past due cannot add a workspace; this prototype has the past-due state */
-const addBlock=()=>grace()?"Update the card to add a workspace.":"";
+const addBlock=()=>"";/* vB P2 fix14-pay : production blocks nothing on a workspace while payment is pending */
 function openAddClient(){
  if(!canAddWs()||addBlock()) return;   /* vE E174 */
  if(isNormal()){modal={kind:"agencyconfirm"};renderModal();return}
@@ -4171,7 +4171,7 @@ function emptyHTML(ill,t,s,act,sm){return '<div class="empty'+(sm?' empty--sm':'
 const noneHTML=(t,clear)=>emptyHTML(ILL.search(),t,clear||"","",true);
 const nrNum=n=>typeof n==="number"&&isFinite(n)?f(n)+" "+n:"";
 const nrTags=h=>String(h).replace(/<[^>]+>/g," ").replace(/&amp;/g,"&");
-function wsHomeHay(c){const P=wsPeopleOf(c), st=c.deletedOn?"Deleted":wsStatus(c), sub=c.deletedOn?c.deletedOn+", 30 days to restore":st==="Disabled"?"since "+(c.disabledOn||TODAY_D):st==="Paused"?"payment failed":"";
+function wsHomeHay(c){const P=wsPeopleOf(c), st=c.deletedOn?"Deleted":wsStatus(c), sub=c.deletedOn?c.deletedOn+", 30 days to restore":st==="Disabled"?"since "+(c.disabledOn||TODAY_D):st==="Paused"?(cnxpStopped(c)?"plan ended":"emails used up"):"";/* vB P2 fix14-pay : the reason is never the agency payment */
  return [c.name,c.site,c.email,st,sub].concat(P.client.reduce((a,x)=>a.concat([x.label,x.name]),[]),P.team.reduce((a,x)=>a.concat([x.label,x.email]),[])).filter(x=>x&&x!=="–").join(" ").toLowerCase()}
 function wsHomeMatch(c,q){q=String(q||"").trim().toLowerCase(); return !q||wsHomeHay(c).indexOf(q)>-1}
 /* Clear search in any picker or menu: empty the nearest search box and let its own input handler repaint */
@@ -4308,6 +4308,11 @@ function e166Chrome(){
  if(inC&&c&&wsOff(c)&&!hidden){const can=canI("disable");
   top_=`<div class="e166-alert" role="status"><span>${c.name} is disabled. Nothing sends, and nothing can be created or imported.${can?"":" Ask an Account Owner to turn it back on."}</span>${can?` <button type="button" class="e166-alink" data-e166en="${c.id}">Enable workspace</button>`:""}</div>`}
  top.innerHTML=top_;
+ /* vB P2 fix14-pay : payment pending. Production's header pill (header-banner.tsx:364-415, bs-banner-danger), first in the header's right-hand group, only for roles with billing access. Copy: en.ts initial_payment_pending_text_one + recurring_payment_pending_text_two + 7 days (.env.production REACT_APP_PAY_BEFORE). The account's Billing tab is Platform, so the Platform variant (initial_payment_pending_text_one_platform). */
+ if(grace()&&canI("billing")&&!hidden&&!asClient){
+  const warnP=`<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3"/><path d="M12 9v4"/><path d="M12 17h.01"/></svg>`;
+  util.insertAdjacentHTML("afterbegin",`<div class="e166-lim e166-pay" id="e166Lim" role="status" title="Your Platform subscription payment is pending. Take action now to save your plan from getting cancelled and moving to the free plan in the next 7 days.">${warnP}<span class="e166-pt"><span class="e166-t">Your Platform subscription payment is pending.</span> <button type="button" class="e166-cta" data-e166pay>Take action now</button> <span class="e166-t e166-t2">to save your plan from getting cancelled and moving to the free plan in the next 7 days.</span></span></div>`);
+  return}
  /* the limit line: this workspace's own quota inside a workspace, the plan's totals in the Admin Panel; never where production shows its own notice */
  const own=inC?c:null, route=inC?(asClient?cView:inMod):view.name;
  if(hidden||(inC&&(!c||c.disabled||c.deletedOn))||["leads","dialer","radar","verify"].indexOf(route)>-1||(!inC&&asClient)||(!inC&&noAdmin())) return;
@@ -4320,7 +4325,8 @@ function e166Chrome(){
    :(canI("billing")?`<button type="button" class="e166-cta" data-e166up>Upgrade Now</button>`:mail);
  util.insertAdjacentHTML("afterbegin",`<div class="e166-lim" id="e166Lim" role="status">${warn}<span class="e166-t u-tip" tabindex="0" data-uwtip="${(cta===mail?E166_NOUP[L.i]+" "+mailL+" to raise it.":E166_TXT[L.i][1]).replace(/"/g,"&quot;")}" aria-label="${E166_TXT[L.i][0]}">${E166_TXT[L.i][0]}</span>${cta}</div>`)}
 document.addEventListener("click",e=>{const bb=e.target.closest&&e.target.closest("[data-e166buy]"); if(bb){const c=byId[bb.dataset.e166buy]; if(c) cnxpCheckout(c,"upgrade"); return}   /* vB P2 usage-connected */
- const t=e.target.closest&&e.target.closest("[data-e166en],[data-e166al],[data-e166up]"); if(!t) return;
+ const t=e.target.closest&&e.target.closest("[data-e166en],[data-e166al],[data-e166up],[data-e166pay]"); if(!t) return;
+ if("e166pay" in t.dataset){ctx="agency"; asClient=false; view={name:"credits"}; billTab="plan"; BILL.card=true; BILL.ce={}; BILL.focusCard=true; render(); return}/* vB P2 fix14-pay : the pill opens the payment page: Billing with the card form */
  if(t.dataset.e166en){const c=byId[t.dataset.e166en]; if(!c||!canI("disable")) return; c.disabled=false;
   receipt("client:"+c.id,`${c.name} enabled. Sequences resume where they paused.`,()=>{c.disabled=true;render()},`enabled ${c.name}`); logAct(c.id,"Workspace enabled"); render(); return}
  if(t.dataset.e166al){const k=t.dataset.e166al; ctx="agency"; view={name:"credits"}; billTab=BS_BUY[k]||"plan"; activeRes=k; render(); return}
@@ -7025,9 +7031,7 @@ function rlHeadLine0(c,ro,busy){
 function rlRoLine(){const P=Object.values(PEOPLE).filter(p=>(p.role==="Owner"||p.role==="Admin")&&!p.disabled&&!p.invited).sort((a,b)=>(a.role==="Owner"?0:1)-(b.role==="Owner"?0:1));
  return `You can view these limits. To change one, ask ${rlOr(P.map(p=>`${p.name} (${roleName(p.role)})`))}.`}
 /* payment failed: vC's grace bar, in this tab's words */
-const rlGraceHTML=()=>`<div class="msg grace grace-bar grace-red" role="alert">${warnI}<span class="grace-t"><strong>Payment failed on ${GRACE.failedOn}, so nothing sends from any workspace, this one included.</strong>
-  Update the card by ${GRACE.by} or the account is locked. Limits can still change; sending starts again once the payment goes through.</span>
-  ${canI("billing")?'<button class="shd-button shd-button--primary shd-button--sm grace-go" data-gobill>Update Card</button>':'<span class="grace-who">'+wqOwnAsk()+'</span>'}</div>`;
+const rlGraceHTML=()=>"";/* vB P2 fix14-pay : no payment strip inside a workspace; production shows its notice in the header only */
 /* ═══ vE E130 (Chintan: "This looks confusing for user. Can we modify to simplify just as we have done for the limit table?"; Hitesh:
    "match edit here as same as how we do in Usage and Limits screen"): the Limits tab edits the way Usage & limits does. The pencil at the end of
    the Limit cell, the input in place, "was N", one draft row (Discard, Apply N changes), the same errors and the same stop confirm, the same
@@ -8986,7 +8990,7 @@ function bpLinkHead(){if(BILL.from!=="link") return ""; const k=BILL.bought?BILL
  return BILL.bought?bpHl(`Bought ${f(BILL.bought.a)} ${lab}.`,`Your plan now has ${free} available. Give them to a workspace in Usage &amp; limits.`)
   :bpHl(`Buy ${lab}.`,"")}
 function bpHead(){
- if(grace()) return bpHl(`Payment failed on ${GRACE.failedOn}.`,`Sending is paused in ${cnxpEvery()/* vB P2 paidby-edges: C10 */}. Update the card by ${GRACE.by} or the account is locked.`)+bpPayHTML();
+ if(grace()) return bpPayHTML();/* vB P2 fix14-pay : no pause or lock headline; the pill and the Payment panel carry it */
  const L=bpLinkHead(); if(L) return L;
  /* change 299 (audit P2-12): right after a failed payment is paid, the headline says so */
  if(BILL.paidOn) return bpHl(`Paid on ${BILL.paidOn}.`,"");
@@ -9011,7 +9015,7 @@ function bpCardHTML(){const q=v=>String(v||"").replace(/&/g,"&amp;").replace(/"/
  const F=(k,lab,ac,ph,num)=>{const e=BILL.ce[k];return `<div class="bp-fl bp-fl--${k}"><label for="bpC-${k}">${lab}</label><input id="bpC-${k}" class="ul-in${e?" is-err":""}" type="text"${num?' inputmode="numeric"':""} autocomplete="${ac}" placeholder="${ph}" value="${q(BILL.cv[k])}" data-bpc="${k}" aria-invalid="${!!e}"${e?` aria-describedby="bpCe-${k}"`:""}>${e?`<span class="bp-fe" id="bpCe-${k}">${e}</span>`:""}</div>`};
  return `<form class="bp-card" id="bpCardF" novalidate aria-label="New card">
   <div class="bp-card-g">${F("num","Card number","cc-number","1234 1234 1234 1234",1)}${F("exp","Expiry","cc-exp","MM/YY")}${F("cvc","Security code","cc-csc","123",1)}</div>
-  <p class="bp-pay-s">Pays the ${PLAN.amount} for ${CYCLE.month.split(" ")[0]} now. Sending starts again in every workspace once it goes through.</p>
+  <p class="bp-pay-s">Pays the ${PLAN.amount} for ${CYCLE.month.split(" ")[0]} now.${""/* vB P2 fix14-pay : no sending claim */}</p>
   <div class="bp-buy-f"><button type="button" class="shd-button shd-button--secondary" data-bpcardx${BILL.paying?" disabled":""}>Cancel</button><button type="submit" class="shd-button shd-button--primary" id="bpPayGo"${BILL.paying?" disabled":""}>${BILL.paying?"Paying...":`Save card and pay ${PLAN.amount}`}</button></div></form>`}
 const bpLuhn=d=>{let t=0; d.split("").reverse().forEach((c,i)=>{let x=+c; if(i%2){x*=2; if(x>9) x-=9} t+=x}); return t%10===0};
 const bpExp=v=>{const m=/^(\d{1,2})\s*\/\s*(\d{2}|\d{4})$/.exec(String(v||"").trim()); return m&&+m[1]>=1&&+m[1]<=12?{m:+m[1],y:m[2].length===2?2000+ +m[2]:+m[2]}:null};
@@ -9115,7 +9119,7 @@ const BSX_AGREE={ai:"By purchasing credits, I agree that AI credits are non-refu
 const bsxK=n=>(n>=1e6?(n/1e6).toFixed(1)+"M":(n/1e3).toFixed(1)+"K").replace(/\.0([KM])$/,"$1");   /* formatNumber */
 const bsxUsd=n=>"$"+(Math.round(n*100)/100).toLocaleString("en-US");
 function bsxModal(){const k=BILL.buy; if(!k||!BSX_PACKS[k]||billTab!==BS_BUY[k]) return "";
- const sel=BSX.sel||BSX_BEST[k], g=grace();
+ const sel=BSX.sel||BSX_BEST[k], g=false;/* vB P2 fix14-pay : purchases are not blocked */
  return `<div class="mscrim bsx-scrim" data-bsxscrim><div class="bsx-pm" role="dialog" aria-modal="true" aria-labelledby="bsxPmT">
   <div class="bsx-pm-h"><span class="bsx-pm-t" id="bsxPmT">${BSX_IC.wallet}<span>${k==="dialer"?"Calling credits":"Purchase Credits"}</span></span><button type="button" class="ubtn bsx-pm-x" data-bsxx aria-label="Close">${BSX_IC.x}</button></div>
   <div class="bsx-pm-b"><div class="bsx-packs" role="radiogroup" aria-label="Credits">${BSX_PACKS[k].map(n=>`<button type="button" role="radio" aria-checked="${n===sel}" class="bsx-pack${n===sel?" is-sel":""}" data-bsxpack="${n}">${n===BSX_BEST[k]?'<span class="bsx-best">Best Value</span>':""}<span>${bsxK(n)}</span></button>`).join("")}</div>
@@ -9151,10 +9155,10 @@ const bpBuyFx=(k,a)=>a?`Available goes from ${f(compute(k).free)} to ${f(compute
 const bpBig=(k,a)=>a*BP_PRICE[k]>10*parseFloat(String(PLAN.amount).replace(/[^0-9.]/g,""))?`That is ${usd(a*BP_PRICE[k])}. Check the amount.`:"";
 const bpCost=(k,a)=>a?`${usd(a*BP_PRICE[k])} at ${bpPriceTxt(k)}, charged now to ${BILL_CARD}.`:"";
 const bpBuyLabel=(k,a)=>a?`Buy ${f(a)} ${bpUnit(k)} for ${usd(a*BP_PRICE[k])}`:`Buy ${bpUnit(k)}`;
-function bpBuyHTML(k){const g=grace(), a=BILL.amt!=null?BILL.amt:BP_DEF[k], U=bpUnit(k);
+function bpBuyHTML(k){const g=false/* vB P2 fix14-pay : purchases are not blocked */, a=BILL.amt!=null?BILL.amt:BP_DEF[k], U=bpUnit(k);
  return `<div class="bp-buy" id="bpBuy-${k}" role="group" aria-label="Buy ${RES[k].label}">
   <div class="bp-buy-r"><label for="bpBuyN">${U[0].toUpperCase()+U.slice(1)} to buy</label><input id="bpBuyN" class="ul-in" type="text" inputmode="numeric" autocomplete="off" value="${f(a)}" data-bpbuyn="${k}"><span class="ul4-cs" id="bpBuyFx">${bpBuyFx(k,a)}</span></div>
-  <p class="ul4-cs bp-cost" id="bpBuyCost">${g?`The card was declined on ${GRACE.failedOn}. Update payment first, then buy.`:bpCost(k,a)}</p>
+  <p class="ul4-cs bp-cost" id="bpBuyCost">${bpCost(k,a)}</p>
   <p class="ul4-cs bp-big" id="bpBuyBig" role="status"${bpBig(k,a)?"":" hidden"}>${bpBig(k,a)}</p>
   <div class="bp-buy-f"><button type="button" class="shd-button shd-button--secondary shd-button--sm" data-bpbuyx>Cancel</button><button type="button" class="shd-button shd-button--primary shd-button--sm" id="bpBuyGo" data-bpbuygo="${k}"${g||!a?" disabled":""}>${bpBuyLabel(k,a)}</button></div></div>`}
 /* add-ons: what is on, its price and one action, which opens that add-on's own page */
@@ -9869,9 +9873,9 @@ function vBilling(){
   /* change 285.4: fd's Account Admin page: the headline, who can, one action, then the Account Owners. In
      payment failed it says so and who can fix it, with an email to them. */
   const own=Object.values(PEOPLE).filter(p=>p.role==="Owner"&&!p.disabled&&!p.invited), bn=own.map(p=>`<b>${p.name}</b>`), g=grace();
-  const mail=`mailto:${own.map(p=>p.email).join(",")}?subject=${encodeURIComponent(`${AGENCY.name}: payment failed, please update the card`)}&body=${encodeURIComponent(`The ${CYCLE.month.split(" ")[0]} payment failed on ${GRACE.failedOn} and sending is paused in every workspace. Update the card by ${GRACE.by} or the account is locked.`)}`;
-  const h=g?`Payment failed on ${GRACE.failedOn}.`:"Billing is for Account Owners.";
-  const p=g?`Sending is paused in every workspace. Update the card by ${GRACE.by} or the account is locked. Only an Account Owner can${own.length?`: ${bn.length===2?bn[0]+" or "+bn[1]:listAnd(bn)}`:""}.`
+  const mail=`mailto:${own.map(p=>p.email).join(",")}?subject=${encodeURIComponent(`${AGENCY.name}: payment is pending, please update the card`)}&body=${encodeURIComponent(`The ${CYCLE.month.split(" ")[0]} payment is pending. The plan moves to the free plan in 7 days unless it is paid.`)}`;
+  const h=g?"Payment is pending.":"Billing is for Account Owners.";
+  const p=g?`The plan moves to the free plan in 7 days unless it is paid. Only an Account Owner can${own.length?`: ${bn.length===2?bn[0]+" or "+bn[1]:listAnd(bn)}`:""}.`
    :`${own.length?listAnd(bn)+" can":"An Account Owner can"} change the plan, buy credits and update the card.${canI("limits")?" You can change limits in Usage &amp; limits.":""}`;
   const act=g&&own.length?`<a class="shd-button shd-button--primary bp-mail" href="${mail}">Email ${listAnd(own.map(p=>p.name.split(" ")[0]))}</a>`
    :canI("limits")?`<button class="shd-button shd-button--primary" data-ulgo>Open Usage &amp; limits</button>`:"";
@@ -10518,13 +10522,12 @@ function heroCards(mine,tch,rep,items){
  return `<div class="hero">
   ${((h)=>h.replace('<button type="button" class="hero-card" data-nav="">','<div class="hero-card hero-card--still">').replace(/<\/button>$/,"</div>"))(card("",svg("clients"),"Workspaces",
     `<span class="hero-v">${f(mine.length)}</span>`,
-    (byState.length?byState.map(([s,n])=>`<span class="hero-dot${s==="Paused"&&!grace()?" hero-need":""}" style="--c:${wsStateDot(s)}">${f(n)} ${s.toLowerCase()}</span>`).join(""):"<span>No workspaces yet</span>")
+    (byState.length?byState.map(([s,n])=>`<span class="hero-dot${s==="Paused"?" hero-need":""}" style="--c:${wsStateDot(s)}">${f(n)} ${s.toLowerCase()}</span>`).join(""):"<span>No workspaces yet</span>")
     +(gone?`<${canI("destructive")?'button type="button" data-wsdeleted':"span"} class="hero-dot hero-dot--gone u-tip uw-f" tabindex="0" data-uwtip="Kept for 30 days, then removed" aria-label="${f(gone)} deleted. Kept for 30 days, then removed">${f(gone)} deleted</${canI("destructive")?"button":"span"}>`:"")))}
   ${/* change 298 (audit P2-15): this card no longer opens Workspaces (no sequence column there); the paused count is the link */
     card("",I('<path d="m12 2 10 5-10 5L2 7z"/><path d="m2 17 10 5 10-5"/><path d="m2 12 10 5 10-5"/>'),"Active sequences",
     `<span class="hero-v">${f(active)}</span>`,
-    grace()?`<span class="hero-need">${f(held)} paused until the card is updated</span>`
-    :"").replace('<button type="button" class="hero-card" data-nav="">','<div class="hero-card hero-card--still">').replace(/<\/button>$/,"</div>")}
+    ""/* vB P2 fix14-pay : no paused count while payment is pending */).replace('<button type="button" class="hero-card" data-nav="">','<div class="hero-card hero-card--still">').replace(/<\/button>$/,"</div>")}
   ${dashHero(mine,tch,cW)/* vB P2 dashboard: the rows' Contacted summed, for the list's period; the card below is kept for reference, unused */}${"" && card("",I('<path d="m22 2-7 20-4-9-9-4z"/><path d="M22 2 11 13"/>'),"Prospects contacted, last 7 days",
     `<span class="hero-vrow"><span class="hero-v${tTip?' u-tip uw-f" title="" tabindex="0" data-uwup data-uwtip="'+cmpEa(pd(tPrev)+" in the 7 days before")+'" aria-describedby="heroCmp':''}">${pd(tNow)}</span>${spark}</span>${tTip?'<span id="heroCmp" hidden>'+cmpEa(pd(tPrev)+" in the 7 days before")+'</span>':''}`,`<span class="hero-f-wrap">Via ${chanT||"nothing yet"}</span>`).replace('<button type="button" class="hero-card" data-nav="">',tTip?'<div class="hero-card hero-card--still">':'<div class="hero-card hero-card--still">').replace(/<\/button>$/,"</div>")}
  </div>`;
@@ -11747,11 +11750,9 @@ const grace=()=>GRACE.on;
    size of type, what happened and what it means first in bold, the deadline after,
    and the action as a button at the end instead of a larger link inside the text. */
 /* change 299 (audit P1-13): one payment-failed banner in the app's "needs you" amber, first on every screen it shows on */
-const graceBanner=()=>grace()?`<div class="msg grace grace-bar grace-red" style="margin-bottom:20px" role="alert">${warnI}<span class="grace-t"><strong>Payment failed on ${GRACE.failedOn}, so sending is paused in ${cnxpEvery()/* vB P2 paidby-edges: C10 */}.</strong>
-  Update the card by ${GRACE.by} or the account is locked.</span>
-  ${canI("billing")?'<button class="shd-button shd-button--primary grace-go" data-gobill>Update Card</button>':'<span class="grace-who">'+wqOwnAsk()+'</span>'}</div>`:"";
+const graceBanner=()=>"";/* vB P2 fix14-pay : no full-width payment banner; the header pill (e166Chrome) is the notice */
 /* change 299 (audit P1-13): the client's one banner, the same amber; the agency's billing is theirs to sort out */
-const graceNote=c=>c&&c.cnOwn?cnxpNote(c)/* vB P2 paidby-edges: C2, C10 */:grace()?`<div class="msg grace grace-bar grace-red" style="margin-bottom:16px" role="status">${warnI}<span class="grace-t"><strong>Sending is paused.</strong> ${AGENCY.name} is sorting out their account; your sequences resume on their own.</span></div>`:"";
+const graceNote=c=>c&&c.cnOwn?cnxpNote(c)/* vB P2 paidby-edges: C2, C10 */:"";/* vB P2 fix14-pay : a client sees nothing about the agency payment */
 /* headroom in days at the burn rate observed so far this cycle */
 const burnDays=k=>{const m=compute(k),perDay=m.used/CYCLE.day;
   return perDay>0?m.free/perDay:Infinity};
@@ -11895,17 +11896,17 @@ function hpBounce(M,SW){const fac=SW.map((_,i)=>0.6+((i*37)%9)/10), tot=SW.reduc
 function wsState(c){return c.disabled?"Disabled":c.sent===0?"New":"Active"}
 /* change 291 (audit P0-1): while payment has failed nothing sends, so a workspace that would be
    Active is shown Paused, the banner's word. Only the tables and the Workspaces card use it. */
-const wsShownState=c=>{const s=wsState(c);/* vB P2 fix4-B */ return s==="Active"&&(grace()&&!c.cnOwn/* vB P2 foundation: C10 */||wsEmailsUsedUp(c)||cnxpStopped(c)/* vB P2 fix8-planend */)?"Paused":s};
+const wsShownState=c=>{const s=wsState(c);/* vB P2 fix4-B */ return s==="Active"&&(wsEmailsUsedUp(c)||cnxpStopped(c)/* vB P2 fix8-planend */)?"Paused":s};
 const wsEmailsUsedUp=c=>{const r=RES.sends&&RES.sends.rows[c.id]; return !!r&&(r.cap>0?r.used>=r.cap:!c.limPending/* vB P2 fix9-wq : G1-31, a 0 email limit stops sending too */)&&!c.cnOwn&&!c.own&&!c.disabled&&!limGate(c)};   /* vB P2 fix-shared */
 /* change 359 (Hitesh: "workspace status should be actual status only, new is not the status"): the Status column
    shows Active, Paused or Disabled; a workspace with nothing sent yet is enabled, so Active (Paused if payment failed) */
-const wsStatus=c=>{const s=wsShownState(c); return s==="New"?(grace()||cnxpStopped(c)/* vB P2 fix8-planend */?"Paused":"Active"):s};
+const wsStatus=c=>{const s=wsShownState(c); return s==="New"?(cnxpStopped(c)/* vB P2 fix8-planend */?"Paused":"Active"):s};/* vB P2 fix14-pay : no payment clause */
 /* colour only means "needs you": grey for the states, amber for Paused */
 function wsStateDot(s){return s==="Paused"?"#D97706":"var(--gray-11)"}
 /* vE E100: Disabled reads in the same grey as Active; only Deleted is dimmed */
 function wsStatusCell(c){
  if(c.deletedOn) return '<td><span class="ws-stat is-off">Deleted</span><span class="cs stackb">'+c.deletedOn+', 30 days to restore</span></td>';   /* vE E075 fix 3 */
- const t=wsStatus(c), gp=t==="Paused"&&grace()&&!(c.cnOwn&&c.cnOwn.lapsed)/* vB P2 fix-s01 : dash-pay 6 */, sub=t==="Paused"?((grace()&&!wsEmailsUsedUp(c))||c.cnOwn/* vB P2 fix8-planend */?"":((RES.sends.rows[c.id]||{}).cap>0?"emails used up":"no email limit")/* vB P2 fix9-wq */):"";/* vB P2 fix4-B */   /* vE E100: Disabled carries no date */
+ const t=wsStatus(c), gp=false/* vB P2 fix14-pay : payment pauses nothing */, sub=t==="Paused"?(c.cnOwn/* vB P2 fix8-planend */?"":((RES.sends.rows[c.id]||{}).cap>0?"emails used up":"no email limit")/* vB P2 fix9-wq */):"";/* vB P2 fix4-B */   /* vE E100: Disabled carries no date */
  return '<td><span class="ws-stat'+(t==="Paused"&&!gp?' is-need':' is-calm')+'">'+t+'</span>'+(sub?'<span class="cs stackb">'+sub+'</span>':'')+'</td>'}
 const HP_TITLE={usage:"Usage",mbx:"Email accounts",seq:"Sequences",pa:"Prospects added",sent:"Emails sent",bounce:"Bounce rate",rep:"Email reply rate",leads:"Leads revealed"};
 const HP_MOD={usage:["limits","Limits"],mbx:["accounts","Email Accounts"],seq:["sequences","Sequences"],pa:["sequences","Sequences"],sent:["sequences","Sequences"],bounce:["sequences","Sequences"],rep:["inbox","Unified Inbox"],leads:["leads","Lead Finder"]};
@@ -14141,7 +14142,7 @@ const wqLive=c=>c&&!c.disabled&&!c.deletedOn&&!c.acct;
 const wqT=t=>t.replace(/\b(\d{1,2}):(\d{2})\b(?! ?[AP]M)/,(m,h,mi)=>String((+h)%12||12).padStart(2,"0")+":"+mi+(+h<12?" AM":" PM"));   /* vB P2 fix2-s02 */   /* production's getRelativeDate time, hh:mm a, as the bell writes it */
 function wqUseText(c,y,still){let t=wqUseText0(c,y,still); t=t.replace(/^All 1 (.+?)s used/,"The 1 $1 is used")/* vB P2 fix12-g1 : G1-30 */.replace("inbox placement tests","Inbox Radar tests")/* vB P2 fix12-g1 : G1-44 */; return t}
 function wqUseText0(c,y,still){const R=RES[y.k], cp=c&&c.cnOwn&&c.cnOwn.lapsed&&R.rows[c.id]?R.rows[c.id].cap:y.cap;/* vB P2 fix10-demo : "All 0 used" on a live own plan */   /* vB P2 fix3-O4 : E002 */
- if(y.out&&y.k==="sends") return grace()?`All ${f(cp)} emails used.`:`All ${f(cp)} emails used, so sending paused ${wqDay1(c)}.`;   /* vB P2 fix2-s02 */   /* while payment has failed sending stopped everywhere on that day; no workspace stop time of its own */
+ if(y.out&&y.k==="sends") return `All ${f(cp)} emails used, so sending paused ${wqDay1(c)}.`;/* vB P2 fix14-pay : a pending payment does not change this line */   /* vB P2 fix2-s02 */   /* while payment has failed sending stopped everywhere on that day; no workspace stop time of its own */
  if(y.out&&y.k==="lead_finder"){return `All ${f(cp)} ${dnRes(y.k)} used, so searches stopped ${wqDay1(c)}.`}   /* vB P2 fix-s02 */   /* vB P2 fix2-s02 */
  if(y.out&&y.k==="ai") return `All ${f(cp)} ${dnRes(y.k)} used, so AI writing stopped ${wqDay1(c)}.`;   /* vB P2 fix2-s02 */
  if(y.out) return R.kind==="level"?`${dashUseNm(y.k)} at the limit.`:`All ${f(cp)} ${dnRes(y.k)} used${{verification:", so verification stopped "+wqDay1(c)}[y.k]||""}.`;   /* vB P2 fix-s01 : dash-results 8 */
@@ -14153,10 +14154,10 @@ function wqOwnAsk(short){const o=Object.values(PEOPLE).filter(p=>p.role==="Owner
 const wqBellUnread=()=>{try{return bellItems().filter(bellUnread).length>0}catch(e){return false}}
 function wqItems(){if(asClient) return []; const out=[], add=o=>out.push(o);
  /* payment failed: the banner's sentence. D5: an Account Admin gets the row too, with who can fix it where the button would be */
- if(grace()) add(Object.assign({t:0,ws:null,acct:"Your plan",txt:`Payment failed on ${GRACE.failedOn}, so sending is paused in ${cnxpEvery()}. Update the card by ${GRACE.by} or the account is locked.`},canI("billing")?{btn:"Update Card",go:"pay"}:{note:wqOwnAsk(1)/* vB P2 fix3-O3 */}));   /* vB P2 fix-s02 */   /* vB P2 wq-d1d5 */   /* vB P2 review2-admin-home : the banner's sentence and button name */
+ if(grace()) add(Object.assign({t:1/* vB P2 fix14-pay : plan moves in 7 days: Runs out soon, nothing has stopped */,ws:null,acct:"Your plan",txt:"Payment is pending, and the plan moves to the free plan in 7 days unless it is paid."/* vB P2 fix14-pay : production facts, no date, no pause */},canI("billing")?{btn:"Take action now",go:"pay"}:{note:wqOwnAsk(1)/* vB P2 fix3-O3 */}));   /* vB P2 fix-s02 */   /* vB P2 wq-d1d5 */   /* vB P2 review2-admin-home : the banner's sentence and button name */
  /* a connected client's own plan ended: the record banner's line. D4: gone once the client has been asked, back after WQ_ASK_DAYS days */
  if(canI("limits")) myClients().filter(c=>c.cnOwn&&c.cnOwn.lapsed).forEach(c=>{const d=CNXP.ren[c.id], fix=c.cnOwn.lapsed.why==="failed"?"update payment":"renew", base=`Client's ${cnxpWhy(c)} ${wqOn(c.cnOwn.lapsed.on)}, ${cnxpSendTxt(c)}`;/* vB P2 fix8-planend *//* vB P2 fix2-s10 */   /* vB P2 fix-s02 */
-  if(cnxpStopped(c)&&cnxpZero(c)&&!grace()) add({t:0,whole:1,ws:c,txt:base+(d?` You asked them to ${fix} ${wqOn(d)}.`:""),btn:"Change limits",aria:"change Monthly Emails sent limit",go:"lim|sends|"+c.id});/* vB P2 fix8-planend : G2-67, no email limit, so a stop the agency can fix; stays listed once asked */
+  if(cnxpStopped(c)&&cnxpZero(c)) add({t:0,whole:1,ws:c,txt:base+(d?` You asked them to ${fix} ${wqOn(d)}.`:""),btn:"Change limits",aria:"change Monthly Emails sent limit",go:"lim|sends|"+c.id});/* vB P2 fix8-planend : G2-67, no email limit, so a stop the agency can fix; stays listed once asked */
   else if(!cnxpAsked(c)) add({t:cnxpStopped(c)?0:1/* vB P2 fix8-planend : stopped rows sit under Stopped or paused */,ws:c,txt:base+(d?` You asked them to ${fix} ${wqOn(d)}.`:""),btn:d?"Ask again":cnxpAskBtn(c),go:"renew|"+c.id})});   /* vB P2 fix4-B */   /* vB P2 fix-s10 : one subject, and the button names the fix */   /* vB P2 r7-agency: row 29, the button sends the ask (Undo in the toast); change 5, since when */
  /* D3: a workspace with no limits yet sends nothing (limGate); the button opens its Limits tab with the Set limits editor (dnGo sl) */
  if(canI("limits")) myClients().filter(c=>wqLive(c)&&limGate(c)).forEach(c=>add({t:0,whole:1/* vB P2 fix-s10 */,ws:c,txt:c.created?`Added on ${String(c.created).replace(/,\s*2026$/,"").replace(/,\s*(\d{4})$/," $1").replace(/^0/,"")} with no limits, so nothing sends.`:"No limits yet, so nothing sends.",btn:"Set limits",go:"sl|"+c.id}));   /* vB P2 wq-d1d5 */
@@ -14661,7 +14662,7 @@ const wqpRing=t=>`<svg class="wqp-ring" viewBox="0 0 20 20" aria-hidden="true"><
 function wqpPanel(){if(!wqpOn()) return ""; const full=wqpList(), all=full.slice(0,WQP_MAX)/* vB P2 r7-agency */;   /* vB P2 ws-table-ve2: the link carries no count */
  /* vB P2 review2-admin-home : the row leads with the workspace name, the one bold line */
  const li=(x,i)=>{/* vB P2 r7-agency: row 27, the group name leads its rows, in the page's words and colours, and replaces the ring (wqpRing), which said the same in red on every row */ const who=x.ws?wqNm(x.ws):x.acct, btn=x.acct?"":wqBtn(x).replace("shd-button shd-button--secondary shd-button--sm wq-go","linkbtn wqp-go").replace('class="wq-note"','class="wqp-note"')/* vB P2 wq-d1d5 */;
-  return `${i&&all[i-1].t===x.t?"":`<li class="wqp-g"><span class="wq-labt ${WQ_GRP[x.t][1]}">${WQ_GRP[x.t][0]}</span></li>`/* vB P2 fix11-wqn : no count on the panel heading */}<li class="wqp-i" data-wqpt="${x.t}"><div class="wqp-b"><span class="wqp-m">${who}</span><span class="wqp-x">${x.acct/* vB P2 fix3-O3 : E056 */?"Payment failed, so sending is paused. Update the card by "+GRACE.by+" or the account is locked."/* vB P2 fix4-B */:x.txt}</span>${btn}</div></li>`};
+  return `${i&&all[i-1].t===x.t?"":`<li class="wqp-g"><span class="wq-labt ${WQ_GRP[x.t][1]}">${WQ_GRP[x.t][0]}</span></li>`/* vB P2 fix11-wqn : no count on the panel heading */}<li class="wqp-i" data-wqpt="${x.t}"><div class="wqp-b"><span class="wqp-m">${who}</span><span class="wqp-x">${x.txt/* vB P2 fix14-pay : the payment row carries production facts in its own text */}</span>${btn}</div></li>`};
  return `<aside class="card wqp" aria-labelledby="wqpT" data-wqn="${full.length}"><div class="wqp-h"><h2 class="wqp-t" id="wqpT">Work queue</h2><button type="button" class="linkbtn wqp-all" data-wqpall>See all</button></div><ul class="wqp-l">${all.map(li).join("")}</ul><div class="wqp-f"${full.length>all.length?"":" hidden"}><button type="button" class="linkbtn wqp-more" data-wqpall>${f(full.length-all.length)} more in Work queue</button></div></aside>`}
 /* vB P2 fix12-g1 : G1-23, whole rows only: while the list scrolls inside the panel, the last row (and a heading left with no row) moves into "N more" */
 function wqpFit(){const A=document.querySelector(".wqp"); if(!A) return; const L=A.querySelector(".wqp-l"), F=A.querySelector(".wqp-f"), M=A.querySelector(".wqp-more"); if(!L||!F||!M) return; const N=+A.dataset.wqn||0;
@@ -15000,8 +15001,8 @@ function queueItems(){
  /* the one event that stops every client at once. Owner and admin see it,
     because they are the ones who can add capacity or move allocation. */
  /* outranks a dead mailbox: one mailbox stops one client, this stops all of them */
- if(grace()&&canI("limits")) add({score:101,sev:"critical",kind:"Payment failed",client:null,pay:true,
-   why:`Failed on ${GRACE.failedOn}. Update the card by ${GRACE.by} or the account is locked. Every workspace is reading and nothing is sending`,age:"today",act:"Update Card"});
+ if(grace()&&canI("limits")) add({score:101,sev:"critical",kind:"Payment pending",client:null,pay:true,
+   why:"The plan moves to the free plan in 7 days unless it is paid",age:"today",act:"Take action now"});/* vB P2 fix14-pay : production facts */
  const ro=canI("limits")?runsOut():null;
  if(ro&&ro.d<PACE_DAYS) add({score:95,sev:"critical",kind:"Plan runs out",client:null,plan:true,k:ro.k,
    why:`${RES[ro.k].label} at this burn is gone ${onDay(ro.d)}. Every workspace stops with it`,age:"today",act:"Add capacity"});
@@ -16095,7 +16096,7 @@ function e167Settings(c,notif,ro){
   const k=setSel;
   return e166bSettings(setById[k],nav,"",c,actingRole(c)!=="Client Admin");   /* vE E167: no "View only." line, as the agency screen; vE E169: Add new schedule only for a Client Admin (B.2 ST5) */
  }
- const banners=graceNote(c)+(grace()?"":atLimitBanner(c));
+ const banners=graceNote(c)+atLimitBanner(c);/* vB P2 fix14-pay : a pending payment does not hide it */
  const body=banners+`<div class="e166b-h"><h2 class="e166b-t">Workspace</h2></div>
   <div class="e167-w">${cWorkspaceSection(c,true)}
    <h3 class="e167-h3">Notifications</h3>
@@ -17925,16 +17926,16 @@ function wire(){
   if(!BILL.buy){const n=document.querySelector(`[data-bpbuy="${k}"]`); if(n) n.focus({preventScroll:true})}});
  q("[data-bpbuyx]").forEach(b=>b.onclick=()=>{const k=BILL.buy; BILL.buy=null; BILL.amt=null; render(); const n=document.querySelector(`[data-bpbuy="${k}"]`); if(n) n.focus({preventScroll:true})});
  {const i=el("bpBuyN"); if(i){const k=i.dataset.bpbuyn;
-  i.oninput=()=>{const a=bpNum(i.value); BILL.amt=a; el("bpBuyFx").textContent=bpBuyFx(k,a); if(!grace()) el("bpBuyCost").textContent=bpCost(k,a);
+  i.oninput=()=>{const a=bpNum(i.value); BILL.amt=a; el("bpBuyFx").textContent=bpBuyFx(k,a); el("bpBuyCost").textContent=bpCost(k,a);
    {const bg=el("bpBuyBig"); if(bg){bg.textContent=bpBig(k,a); bg.hidden=!bpBig(k,a)}}
-   const g=el("bpBuyGo"); g.textContent=bpBuyLabel(k,a); g.disabled=grace()||!a};
+   const g=el("bpBuyGo"); g.textContent=bpBuyLabel(k,a); g.disabled=!a};
   i.onblur=()=>{if(BILL.amt!=null) i.value=f(BILL.amt)};
   i.onkeydown=e=>{if(e.key==="Enter"){e.preventDefault(); const g=el("bpBuyGo"); if(g&&!g.disabled) g.click()}
    if(e.key==="Escape"){e.preventDefault(); e.stopPropagation(); const x=document.querySelector("[data-bpbuyx]"); if(x) x.click()}};
   if(BILL.focus){BILL.focus=false; const pg=el("page");
    if(BILL.from==="link"&&pg){pg.scrollTop=0; const bx=i.closest(".bp-buy")||i; bx.scrollIntoView({block:"nearest"})} else i.scrollIntoView({block:"center"});
    i.focus({preventScroll:true}); i.select()}}}
- q("[data-bpbuygo]").forEach(b=>b.onclick=()=>{const k=b.dataset.bpbuygo, a=BILL.amt!=null?BILL.amt:BP_DEF[k]; if(!a||grace()) return;
+ q("[data-bpbuygo]").forEach(b=>b.onclick=()=>{const k=b.dataset.bpbuygo, a=BILL.amt!=null?BILL.amt:BP_DEF[k]; if(!a) return;
   RES[k].pool+=a; CREDIT_SRC[k].buys.push([a,"today"]); BILL.charged+=a*BP_PRICE[k]; BILL.buy=null; BILL.amt=null; if(BILL.from==="link") BILL.bought={k,a};
   receipt("bill",`Bought ${f(a)} ${RES[k].label} for ${usd(a*BP_PRICE[k])}.${availTxt(k)}`,null,`bought ${f(a)} ${RES[k].label}`); render();
   if(BILL.bought){const pg=el("page"), h=el("bpH"); if(pg) pg.scrollTop=0; if(h){h.focus({preventScroll:true}); return}}
@@ -17964,8 +17965,8 @@ function wire(){
  q("[data-bsxx]").forEach(b=>b.onclick=()=>bsxClose());
  q("[data-bsxscrim]").forEach(s=>s.onclick=e=>{if(e.target===s) bsxClose()});
  q("[data-bsxpack]").forEach(b=>b.onclick=()=>{BSX.sel=+b.dataset.bsxpack; render(); const x=document.querySelector(`[data-bsxpack="${BSX.sel}"]`); if(x) x.focus({preventScroll:true})});
- q("[data-bsxok]").forEach(i=>i.onchange=()=>{BSX.ok=i.checked; const g=document.querySelector("[data-bsxgo]"); if(g) g.disabled=!BSX.ok||grace()});
- q("[data-bsxgo]").forEach(b=>b.onclick=()=>{const k=b.dataset.bsxgo, a=BSX.sel||BSX_BEST[k]; if(!BSX.ok||grace()) return;
+ q("[data-bsxok]").forEach(i=>i.onchange=()=>{BSX.ok=i.checked; const g=document.querySelector("[data-bsxgo]"); if(g) g.disabled=!BSX.ok});
+ q("[data-bsxgo]").forEach(b=>b.onclick=()=>{const k=b.dataset.bsxgo, a=BSX.sel||BSX_BEST[k]; if(!BSX.ok) return;
   RES[k].pool+=a; CREDIT_SRC[k].buys.push([a,"today"]); BILL.charged+=a*BP_PRICE[k];
   receipt("bill","Credits purchased successfully!",null,`bought ${f(a)} ${RES[k].label}`); bsxClose()});
  /* 18 Sep, delight pass: Email Accounts charge expander and the limits receipt */
@@ -18290,10 +18291,10 @@ function cnxpDay(n){const [d,m]=TODAY_D.split(" "), x=new Date(2026,CNX_MON.inde
 const cnxpWhen=d=>d===TODAY_D?"Today":d;
 function cnxpCAct(c,who,text){ACTIVITY.unshift({client:c.id,who,when:"just now",text,at:Date.now()})}
 /* paused: a client-paid workspace follows its own plan (C2), never the agency's payment (C10) */
-function cnxPaused(c){return c&&c.cnOwn?cnxpStopped(c):grace()}
+function cnxPaused(c){return c&&c.cnOwn?cnxpStopped(c):false}/* vB P2 fix14-pay : the agency payment pauses nothing */
 /* vB P2 fix8-planend : G2-64, G2-67 */
 const cnxpZero=c=>{const r=RES.sends&&RES.sends.rows[c.id]; return !!r&&!(r.cap>0)};
-function cnxpStopped(c){return !!(c&&c.cnOwn&&c.cnOwn.lapsed&&(grace()||cnxpZero(c)))}
+function cnxpStopped(c){return !!(c&&c.cnOwn&&c.cnOwn.lapsed&&cnxpZero(c))}/* vB P2 fix14-pay : an ended client plan with no email limit; no payment clause */
 const cnxpSendTxt=c=>cnxpStopped(c)?"so sending is paused.":"so sending continues on your limits.";/* vB P2 fix4-B */   /* a connected workspace is never paused by its own plan ending */
 const cnxpEvery=()=>cnxOwnList().length?"every workspace on your plan":"every workspace";   /* C10: a client-paid workspace keeps sending */
 const cnxpHeld=L=>L.filter(c=>!c.cnOwn).reduce((t,c)=>t+activeSeqs(c),0);
@@ -18359,7 +18360,7 @@ function cnxpRenewAsk(c){const to=cnxpWho(c), fail=c.cnOwn.lapsed&&c.cnOwn.lapse
 /* the banner on the record and inside the workspace; the button once a day (same pattern as C3). Production shows an ended plan as a danger banner (header-banner.tsx:316-322) */
 function cnxpLapseBar(c,mb){const L=c&&c.cnOwn&&c.cnOwn.lapsed; if(!L) return ""; const asked=cnxpAsked(c);   /* vB P2 wq-d1d5 */
  const act=!canI("limits")?"":asked?`<span class="grace-who">You asked ${cnxEsc(cnxpWho(c))} ${CNXP.ren[c.id]===TODAY_D?"today":"on "+CNXP.ren[c.id]}</span>`:`<button type="button" class="shd-button shd-button--primary shd-button--sm grace-go" data-cnxpren="${c.id}">${cnxpAskBtn(c)}</button>`;
- return `<div class="msg grace grace-bar grace-red cnxp-bar" style="margin-bottom:${mb==null?20:mb}px" role="status">${warnI}<span class="grace-t"><strong>Client's ${cnxpWhy(c)} ${wqOn(L.on)}, ${cnxpSendTxt(c)}</strong></span>${cnxpZero(c)&&!grace()&&canI("limits")&&view.name!=="record"/* vB P2 fix8-planend : G2-67, not on the record: its Limits card has Change limits */?`<button type="button" class="shd-button shd-button--secondary shd-button--sm grace-go" data-dngo="lim|sends|${c.id}">Change limits</button>`:""}${act}</div>`}
+ return `<div class="msg grace grace-bar grace-red cnxp-bar" style="margin-bottom:${mb==null?20:mb}px" role="status">${warnI}<span class="grace-t"><strong>Client's ${cnxpWhy(c)} ${wqOn(L.on)}, ${cnxpSendTxt(c)}</strong></span>${cnxpZero(c)&&canI("limits")&&view.name!=="record"/* vB P2 fix8-planend : G2-67, not on the record: its Limits card has Change limits */?`<button type="button" class="shd-button shd-button--secondary shd-button--sm grace-go" data-dngo="lim|sends|${c.id}">Change limits</button>`:""}${act}</div>`}
 /* graceNote for a client-paid workspace: its own plan, never the agency's payment (C10). The client renews (production's renew: the checkout) */
 function cnxpNote(c){const L=c.cnOwn.lapsed; if(!L) return ""; if(!asClient) return cnxpLapseBar(c,16);
  const adm=actingRole(c)==="Client Admin";
@@ -27731,6 +27732,17 @@ table.sqt td .sq-acts{display:inline-flex;margin:4px 0 0 12px;vertical-align:mid
 .cnxe-tg.is-off .cnxe-tl{color:#6B7280}.cnxe-tg.is-off .pf-sw{opacity:.5}   /* whitelabel 2: a switch that cannot be turned on looks it */
 .wqp-f{padding:16px 24px;border-top:1px solid #E5E7EB}.wqp-more{white-space:nowrap}.wqp-more:focus-visible{outline:2px solid #1D4ED8;outline-offset:2px;border-radius:2px}/* vB P2 fix3-O3 */
 .grace-bar{padding:10px 16px}   /* pastdue-paid 2: production's header banner, 10px 16px */
+/* vB P2 fix14-pay : the payment pill (production .bs-banner, no overflow rule). Nothing else in the header shrinks or truncates; the pill takes the width left and wraps onto a second line inside its 20px radius, and the header grows to hold it. */
+.topbar:has(.e166-pay) .crumb:not(.hdr-multi){flex:1 0 auto}
+.topbar:has(.e166-pay) .crumb:not(.hdr-multi) .crumb-tail{flex:none;overflow:visible;text-overflow:clip}
+.topbar:has(.e166-pay) .util>.hdr-place{flex:none;max-width:none;overflow:visible;text-overflow:clip}
+.topbar .util>.e166-pay{flex:0 1 auto;min-width:200px;white-space:normal;align-items:center}
+.topbar .util>.e166-pay{max-width:600px}   /* vB P2 fix14b-balance : two even lines that fill the pill, never one orphaned word */
+.e166-pay>svg{flex:none}
+.e166-pay .e166-pt{display:block;margin-left:4px;font:500 12px/24px Inter,sans-serif;color:#1f2937}
+.e166-pay .e166-pt .e166-t{margin:0}
+@media(max-width:640px){.topbar .util>.e166-pay{flex:none;min-width:0;width:28px;white-space:nowrap}.e166-pay .e166-pt{position:absolute;left:0;top:0;width:100%;height:100%;margin:0;font-size:0;overflow:hidden}.e166-pay .e166-pt *{font-size:0}}
+.topbar:has(.e166-pay){padding-top:6px;padding-bottom:6px}
 /* vB P2 fix3-O5 css begin */
 .rp-t td.rp-nodata{border-left:1px solid #E5E7EB;border-right:1px solid #E5E7EB}   /* E132 */
 div[style*="calc(100vh - 13.5rem)"]:has([data-utpvp]){height:auto!important;max-height:calc(100vh - 13.5rem)}   /* E115: the scroll box ends under the last row, so the sideways bar sits by the table; it still scrolls when the rows run past the screen (production fixes the height, users-and-teams.scss:72) */
