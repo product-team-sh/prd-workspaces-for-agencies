@@ -9588,7 +9588,7 @@ function ulrUseHTML(k,c){
  if(isUnl(k)) return `<span class="ulr-use"><span class="ulr-bar is-none"></span><span class="ulr-num">${f(unlUsed(k,c.id))}</span><span class="ulr-w"></span></span>`;
  const r=RES[k].rows[c.id], v=ulDv(k,c.id), lv=ulrLv(c,r.used,v), p=ulPct(r.used,v), w=v>0?Math.min(100,r.used/v*100):lv===2?100:0, wd=lv===2?"Used up":p+"%";
  return `<span class="ulr-use"><span class="ulr-bar" role="img" aria-label="${lv===2?"Used up":p+"% used"}" data-ulrlv="${lv}"><span style="width:${+w.toFixed(1)}%;background:${c.disabled?UL3_GREY:useCol(r.used,v)}"></span></span><span class="ulr-num">${f(r.used)}</span><span class="ulr-w${lv===2?" is-out":""}">${wd}</span></span>`}
-function ulrLimHTML(k,c,ro){if(cnxpSpill(k,c)) return `<span class="ulr-lb ulr-ro"><span class="ulr-vv"><span class="ulr-lv">&ndash;</span></span>${ULR_PEN0}</span>`;/* vB P2 fix21-source : Client's plan: no limit here, no pencil */ if(isUnl(k)) return `<span class="ulr-lb ulr-ro"><span class="ulr-vv"><span class="ulr-lv">${UNL_TXT}</span></span>${ULR_PEN0}</span>`;   /* vE E041 fix 3 */
+function ulrLimHTML(k,c,ro){if(cnxpSpill(k,c)){const t=cnxpTot(k,c), n=t.ended||!(t.cap>0)?"&ndash;":t.cap===Infinity?UNL_TXT:f(t.cap); return `<span class="ulr-lb ulr-ro"><span class="ulr-vv"><span class="ulr-lv">${n}</span></span>${ULR_PEN0}</span>`}   /* vB P2 fix28-ownplan-nums : the own plan's limit, read only (no pencil); ended or free plan: dash *//* vB P2 fix21-source : Client's plan: no limit here, no pencil */ if(isUnl(k)) return `<span class="ulr-lb ulr-ro"><span class="ulr-vv"><span class="ulr-lv">${UNL_TXT}</span></span>${ULR_PEN0}</span>`;   /* vE E041 fix 3 */
  const r=RES[k].rows[c.id], key=k+"|"+c.id, v=ulDv(k,c.id), ch=v!==r.cap, bad=ulrBad(k,c.id), was=ch?`<span class="ulr-was">was ${f(r.cap)}</span>`:"";
 
 
@@ -9708,7 +9708,7 @@ function ulrHTML(k,ro){const R=RES[k], unl=isUnl(k), W0=ulfRows(k), pg=pageOf("u
  const head=`<div class="ulr-ch"><button type="button" class="ulr-back" data-ulrback>${ULR_BACK}All resources</button><h3 class="ulr-ct" id="ulrT">${ulrNm(k)}</h3><span class="ulr-chr"><span class="ulr-g" data-ul3renew="${k}">${sub}</span>${act}</span></div>`;
  /* vE E041: the same five cells for every resource (fix 3); no Yours or Disabled tag (fixes 9 and 6) */
  const rows=e150Ord(k,W).map(c=>`<tr class="ulr-tr${c.disabled?" is-off":""}${e150RowCls(k,c)}" data-ulws="${c.id}"${unl?` data-unl="${k}"`:""}><td><div class="ulr-ws">${e150Ck(k,c)}${ulAv(c)}<span class="ulr-nm ul-nm"${c.id===OWN_ID?"":" data-uwcut"}>${c.name}</span>${c.cnOwn?'<span class="chip hdr-chip hdr-chip--mute ulr-dchip is-type">Connected</span>':""/* vB P2 usage-connected: the same quiet chip as Disabled */}${c.disabled?'<span class="chip hdr-chip hdr-chip--mute ulr-dchip">Disabled</span>':""}</div></td>`
-  +`<td class="ulr-gc" data-ulru="${c.id}">${ulrGcHTML(k,c)}</td><td class="ulr-ur"><span class="ulr-num">${cnxpSpill(k,c)?"&ndash;":f(unl?unlUsed(k,c.id):R.rows[c.id].used)}</span></td><td class="ulr-cl" data-ulrl="${c.id}">${ulrLimHTML(k,c,ro)}</td>${e150In(k)?`<td class="e150-cc">${e150ChgHTML(k,c)}</td>`:""}<td class="ulr-pc" data-ulrp="${c.id}">${ulrPaceHTML(k,c)}</td></tr>`).join("");
+  +`<td class="ulr-gc" data-ulru="${c.id}">${ulrGcHTML(k,c)}</td><td class="ulr-ur"><span class="ulr-num">${cnxpSpill(k,c)?f(cnxpTot(k,c).used||0)/* vB P2 fix28-ownplan-nums : Hitesh 8 Dec, Used and Limit come from the workspace's own plan */:f(unl?unlUsed(k,c.id):R.rows[c.id].used)}</span></td><td class="ulr-cl" data-ulrl="${c.id}">${ulrLimHTML(k,c,ro)}</td>${e150In(k)?`<td class="e150-cc">${e150ChgHTML(k,c)}</td>`:""}<td class="ulr-pc" data-ulrp="${c.id}">${ulrPaceHTML(k,c)}</td></tr>`).join("");
  return `<section class="ulr-s" id="ul3E2S" aria-labelledby="ul3E2H"><h2 class="ulr-sr" id="ul3E2H">Limits</h2><div class="panel ul-panel ulr${UL.drill?" is-drill":""}" id="ulLimits"><div class="ulr-split">${rail}<div class="ulr-main">${head}${e101SumHTML(k,ro)/* vE E101 */}${tb}
   <table class="ulr-t ulr-tp${UL.all?" is-all":""}${e150In(k)?" e150-on":""}" id="ul3E2T" style="--ulr-uw:${unl?6:Math.max(3,f(compute(k).used).length,...Object.keys(R.rows).map(id=>f(R.rows[id].used).length))}ch;--ulr-lvw:${unl?0:Math.max(1,...ul3E2Rows(k).map(c=>ulDv(k,c.id)).concat(RES[k].rows[OWN_ID]?[Object.keys(RES[k].rows).reduce((t,id)=>t+ulDv(k,id),0)]:[]).map(v=>{const t=f(v); return t.length-(t.split(",").length-1)/2}))}ch" tabindex="-1" aria-labelledby="ulrT"><colgroup><col class="ulr-c1"><col class="ulr-cg"><col class="ulr-cu"><col class="ulr-cv">${e150In(k)?'<col class="e150-cc">':""}<col class="ulr-cp"></colgroup>${ulrHeadP(k)}<tbody>${rows||ulfNone(e150In(k)?6:5)}</tbody>${ulrTotHTML(k,W0,pg)}</table>${ulfPager(W0.length)}<div class="e164-dock" data-e164dock>${e164DockHTML(k,ro)}</div></div></div>
   <div class="ulr-sbw" data-ul3e2dock aria-live="polite">${ro?"":ulrBarHTML()}</div></div></section>`}
@@ -27370,6 +27370,14 @@ tr.ulr-tr.dn-hl:not(.is-off)>td{background:transparent!important}
 /* vB P2 activity css begin: the timeline is production's (.log-activity-new, .icon-log-container, .icon-container, .activity-day-text,
    and .single-day-logs at 24px as the prospect panel scopes it); the filter is production's Transfer list as ActivityTypeFilters uses it */
 .act-wrap{padding-top:20px;gap:16px}
+/* vB P2 fix27-actpager : production pins table pagination to the bottom of the view (_table.scss &--pagination, position:absolute; bottom).
+   The Activity page fills the view; its timeline card scrolls inside, so the pager stays on screen. A short list keeps its natural height. */
+.act-wrap{height:100%;min-height:0;box-sizing:border-box;padding-bottom:52px}   /* 52px: the bar clears the prototype Demo and comment pills (bottom 16px, 28px tall) by 8px */
+.act-wrap>.act-tb,.act-wrap>.ra-pg{flex:none}
+.act-wrap>.act-card{flex:0 1 auto;min-height:0;overflow-y:auto;scrollbar-width:thin;scrollbar-color:var(--gray-13) transparent}
+.act-wrap>.act-card::-webkit-scrollbar{width:7px}
+.act-wrap>.act-card::-webkit-scrollbar-thumb{border-radius:4px;background-color:var(--gray-13)}
+.act-wrap>.act-card::-webkit-scrollbar-track{background:transparent}
 .act-tb{display:flex;align-items:center;flex-wrap:wrap;gap:8px}
 .act-sel{position:relative}
 .act-fb{display:flex;align-items:center;justify-content:space-between;gap:8px;width:200px;height:32px;padding:6px 12px;border:1px solid #D1D5DB;border-radius:4px;background:#fff;color:#1F2937;font:500 12px/18px Inter,sans-serif;cursor:pointer;white-space:nowrap}
