@@ -10479,6 +10479,22 @@ document.addEventListener("click",e=>{const b=e.target.closest&&e.target.closest
    account). An empty group was a bare "Nothing in this group." line with no
    way on. Each group now says why it is empty and points at the group or
    action that holds the answer. */
+/* vB P2 fix20b-layout : the Needs you hero card (card layout only). It counts the Work queue page's own rows (wqItems), so the card and the page always agree.
+   The card opens the page; each status count opens it at that group, first row focused. Hover is the hero card's own ring (.hero-card:hover). */
+function nyCard(){
+ if(!wsCard()) return "";
+ let Q=[]; try{Q=(asClient||noAdmin()||isNormal())?[]:wqItems()}catch(e){}
+ const ico=rsvg("queue"), n=Q.length;
+ const TONE=["#DC2626","#B45309","#4B5563"];
+ const line=WQ_GRP.map((g,t)=>{const k=Q.filter(x=>x.t===t).length; if(!k) return ""; const w=t===1?(k===1?"runs out soon":"run out soon"):t===2?(k===1?"client ask":"client asks"):"stopped or paused";
+  return `<button type="button" class="hero-dot wn-dot" data-nygo="${t}" style="--c:${TONE[t]};color:${TONE[t]}">${f(k)} ${w}</button>`}).join("");
+ if(!n) return `<div class="hero-card hero-card--still wn-hero"><span class="hero-h"><span class="hero-t">${ico}Needs you</span></span><span class="hero-v">0</span><span class="hero-f"></span></div>`;
+ return `<div class="hero-card wn-hero" data-nyopen><span class="hero-h"><span class="hero-t">${ico}Needs you</span></span><button type="button" class="hero-v wn-v" data-nygo="" aria-label="Needs you: ${f(n)}. Open Work queue">${f(n)}</button><span class="hero-f">${line}</span></div>`}
+function nyOpen(t){ctx="agency"; asClient=false; inMod=null; openSeq=null; openProspect=null; openReply=null; view={name:"queue"};
+ if(t!=null){const Q=wqItems(), i=Q.findIndex(x=>x.t===t); if(i>-1){FX8.wq.p=Math.floor(i/FX8.wq.sz)+1; FX8.wq.want=0}}
+ render();
+ if(t!=null){let n=0; const land=()=>{const r=document.querySelector('tr.wq-r[data-wqt="'+t+'"]'); if(r){r.tabIndex=-1; r.focus({preventScroll:true}); r.scrollIntoView({block:"nearest"})} else if(++n<20) setTimeout(land,50)}; land()}}
+document.addEventListener("click",e=>{const c=e.target.closest&&e.target.closest(".wn-hero[data-nyopen]"); if(!c) return; e.preventDefault(); const g=e.target.closest("[data-nygo]"); nyOpen(g&&g.dataset.nygo!==""?+g.dataset.nygo:null)});
 function heroCards(mine,tch,rep,items){
  const kf=n=>n>=1000?(n/1000).toFixed(n>=10000?0:1).replace(/\.0$/,"")+"k":f(n);
  /* change 221 (item 17): the card's line is the Status column's states, each shown only
@@ -10523,12 +10539,12 @@ function heroCards(mine,tch,rep,items){
     `<span class="hero-v">${f(mine.length)}</span>`,
     (byState.length?byState.map(([s,n])=>`<span class="hero-dot${s==="Paused"?" hero-need":""}" style="--c:${wsStateDot(s)}">${f(n)} ${s.toLowerCase()}</span>`).join(""):"<span>No workspaces yet</span>")
     +(gone?`<${canI("destructive")?'button type="button" data-wsdeleted':"span"} class="hero-dot hero-dot--gone u-tip uw-f" tabindex="0" data-uwtip="Kept for 30 days, then removed" aria-label="${f(gone)} deleted. Kept for 30 days, then removed">${f(gone)} deleted</${canI("destructive")?"button":"span"}>`:"")))}
-  ${/* change 298 (audit P2-15): this card no longer opens Workspaces (no sequence column there); the paused count is the link */
+  ${wsCard()?"":/* change 298 (audit P2-15): this card no longer opens Workspaces (no sequence column there); the paused count is the link */
     card("",I('<path d="m12 2 10 5-10 5L2 7z"/><path d="m2 17 10 5 10-5"/><path d="m2 12 10 5 10-5"/>'),"Active sequences",
     `<span class="hero-v">${f(active)}</span>`,
     ""/* vB P2 fix14-pay : no paused count while payment is pending */).replace('<button type="button" class="hero-card" data-nav="">','<div class="hero-card hero-card--still">').replace(/<\/button>$/,"</div>")}
   ${dashHero(mine,tch,cW)/* vB P2 dashboard: the rows' Contacted summed, for the list's period; the card below is kept for reference, unused */}${"" && card("",I('<path d="m22 2-7 20-4-9-9-4z"/><path d="M22 2 11 13"/>'),"Prospects contacted, last 7 days",
-    `<span class="hero-vrow"><span class="hero-v${tTip?' u-tip uw-f" title="" tabindex="0" data-uwup data-uwtip="'+cmpEa(pd(tPrev)+" in the 7 days before")+'" aria-describedby="heroCmp':''}">${pd(tNow)}</span>${spark}</span>${tTip?'<span id="heroCmp" hidden>'+cmpEa(pd(tPrev)+" in the 7 days before")+'</span>':''}`,`<span class="hero-f-wrap">Via ${chanT||"nothing yet"}</span>`).replace('<button type="button" class="hero-card" data-nav="">',tTip?'<div class="hero-card hero-card--still">':'<div class="hero-card hero-card--still">').replace(/<\/button>$/,"</div>")}
+    `<span class="hero-vrow"><span class="hero-v${tTip?' u-tip uw-f" title="" tabindex="0" data-uwup data-uwtip="'+cmpEa(pd(tPrev)+" in the 7 days before")+'" aria-describedby="heroCmp':''}">${pd(tNow)}</span>${spark}</span>${tTip?'<span id="heroCmp" hidden>'+cmpEa(pd(tPrev)+" in the 7 days before")+'</span>':''}`,`<span class="hero-f-wrap">Via ${chanT||"nothing yet"}</span>`).replace('<button type="button" class="hero-card" data-nav="">',tTip?'<div class="hero-card hero-card--still">':'<div class="hero-card hero-card--still">').replace(/<\/button>$/,"</div>")}${nyCard()}
  </div>`;
 }
 /* ═══ inside a client, as agency staff: the four modules the row actions target ═══ */
@@ -13506,7 +13522,7 @@ function ptlGo(s){const ag=()=>{CLIENT_SESSION=false; ACTING_EMAIL=null; asClien
   const mods=roleSet(actingRole(c)).mods, first=CLIENT_MODULES.find(m=>mods.indexOf(m[0])>-1); cView=first?first[0]:"settings"}}
 function ptlBoot(){const s=CNX_HS; if(!PTL_STATES.some(x=>x[0]===s)) return; if(!!HASHX.route&&!/^(connect|demo)=/.test(HASHX.route)) return; ptlGo(s)}
 const ptlDemoHTML=()=>`<div class="dp-g"><div class="dp-t">Agency Portal accounts</div><div class="cnx-dp">${PTL_STATES.map(([k,l])=>`<button type="button" class="shd-button shd-button--tertiary shd-button--sm" data-ptldp="${k}">${l}</button>`).join("")}</div></div>`;
-const ptlDemoWire=P=>P.querySelectorAll("[data-ptldp]").forEach(b=>b.onclick=e=>{e.stopPropagation(); location.hash="demo=busy&guide=off&connect="+b.dataset.ptldp; location.reload()});   /* a state seeds fixtures, so it reloads */
+const ptlDemoWire=P=>P.querySelectorAll("[data-ptldp]").forEach(b=>b.onclick=e=>{e.stopPropagation(); location.hash="demo=busy&guide=off&connect="+b.dataset.ptldp+wslQ(); location.reload()});   /* a state seeds fixtures, so it reloads */
 /* ═══ end vB P2 portal ═══ */
 
 /* ═══ vB P2 settings: production's Admin Settings page, at two levels ═══════════════════════════════
@@ -14230,7 +14246,7 @@ function wqGo(s){IVX_BACK=null; solo=false; PREVIEW=false; CLIENT_SESSION=false;
   setTimeout(()=>{bellSync(); bellOpen()},700)}}   /* wq-member: the app sends an Account Member away from every Admin Panel page (vE E159e) */
 function wqBoot(){const s=CNX_HS; if(!WQ_STATES.some(x=>x[0]===s)) return; if(!!HASHX.route&&!/^(connect|demo)=/.test(HASHX.route)) return; wqGo(s)}
 const wqDemoHTML=()=>`<div class="dp-g"><div class="dp-t">Admin Panel: Work queue</div><div class="cnx-dp">${WQ_STATES.map(([k,l])=>`<button type="button" class="shd-button shd-button--tertiary shd-button--sm" data-wqdp="${k}">${l.replace(/^Work queue: /,"")}</button>`).join("")}</div></div>`;
-const wqDemoWire=P=>P.querySelectorAll("[data-wqdp]").forEach(b=>b.onclick=e=>{e.stopPropagation(); location.hash="demo=busy&guide=off&connect="+b.dataset.wqdp; location.reload()});   /* a state seeds fixtures, so it reloads */
+const wqDemoWire=P=>P.querySelectorAll("[data-wqdp]").forEach(b=>b.onclick=e=>{e.stopPropagation(); location.hash="demo=busy&guide=off&connect="+b.dataset.wqdp+wslQ(); location.reload()});   /* a state seeds fixtures, so it reloads */
 /* ═══ end vB P2 work-queue ═══ */
 /* ═══ vB P2 activity: Activity, the account's change log (journey 13-activity, direction C). One list of who changed what, when and in
    which workspace, drawn as production's activity timeline (ActivityLog, ActivityLogComponent, IconAndLog: day groups, a round icon,
@@ -14646,7 +14662,7 @@ function actGo(s){IVX_BACK=null; solo=false; PREVIEW=false; CLIENT_SESSION=false
  if(s==="act-person") setTimeout(()=>{try{pnOpen("t:priya")}catch(x){console.error(x)}},700)}
 function actBoot(){const s=CNX_HS; if(!ACT_STATES.some(x=>x[0]===s)) return; if(!!HASHX.route&&!/^(connect|demo)=/.test(HASHX.route)) return; actGo(s)}
 const actDemoHTML=()=>`<div class="dp-g"><div class="dp-t">Admin Panel: Activity</div><div class="cnx-dp">${ACT_STATES.map(([k,l])=>`<button type="button" class="shd-button shd-button--tertiary shd-button--sm" data-actdp="${k}">${l.replace(/^Activity: /,"")}</button>`).join("")}</div></div>`;
-const actDemoWire=P=>P.querySelectorAll("[data-actdp]").forEach(b=>b.onclick=e=>{e.stopPropagation(); location.hash="demo=busy&guide=off&connect="+b.dataset.actdp; location.reload()});
+const actDemoWire=P=>P.querySelectorAll("[data-actdp]").forEach(b=>b.onclick=e=>{e.stopPropagation(); location.hash="demo=busy&guide=off&connect="+b.dataset.actdp+wslQ(); location.reload()});
 /* ═══ end vB P2 activity ═══ */
 /* ═══ vB P2 wq-panel: a quick look at the Work queue on the Admin Panel's Workspaces list ═══
    Hitesh, 3 Dec 2026: "Work queue will be added to workspaces like this, for user to get quick look" (the old Home's Needs a decision card).
@@ -14655,7 +14671,7 @@ const actDemoWire=P=>P.querySelectorAll("[data-actdp]").forEach(b=>b.onclick=e=>
    Member) never gets it, because wqCount() is 0 for them. */
 const WQP_MAX=5, WQP_W=288/* vB P2 ws-table-ve: was 320 */, WQP_GAP=20;
 const wqpList=()=>wqItems();   /* vB P2 fix2-s01 : dash-pay 8, the payment item is the first row */   /* vB P2 r7-agency: row 25, the payment banner is on this page, so its row is not repeated */
-const wqpOn=()=>{if(ctx!=="agency"||!view||view.name!=="dash"||!wqCount()) return false; try{return wqpList().length>0}catch(e){return false}};   /* vB P2 r7-agency */
+const wqpOn=()=>{if(wsCard()) return false;/* vB P2 fix20b-layout : card layout: no side panel, the Needs you card carries it */ if(ctx!=="agency"||!view||view.name!=="dash"||!wqCount()) return false; try{return wqpList().length>0}catch(e){return false}};   /* vB P2 r7-agency */
 const wqpCls=()=>wqpOn()?" dwrap-wq":"";
 const wqpTone=["#DC2626","#B45309","#1D4ED8"];   /* the page's colours: Stopped red, About to stop amber, Waiting on you the product blue */
 const wqpRing=t=>`<svg class="wqp-ring" viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="7.5" fill="none" stroke="${wqpTone[t]}" stroke-width="2"/><circle cx="10" cy="10" r="3" fill="${wqpTone[t]}"/></svg>`;
@@ -19238,7 +19254,7 @@ const cnxDemoHTML=()=>`<div class="dp-g"><div class="dp-t">Connect a client's ac
  <div class="dp-g"><div class="dp-t">Hand over</div><div class="cnx-dp">${HO_ST.map(([k,l])=>`<button type="button" class="shd-button shd-button--tertiary shd-button--sm" data-hodp="${k}">${l}</button>`).join("")}</div></div>
  ${apDemoHTML()/* vB P2 apiset */}`;   /* vB P2 handover, vB P2 apiset */
 const cnxDemoWire=P=>{P.querySelectorAll("[data-cnxdp]").forEach(b=>b.onclick=()=>cnxDemo(b.dataset.cnxdp)); P.querySelectorAll("[data-cnxedp]").forEach(b=>b.onclick=()=>cnxeDemo(b.dataset.cnxedp)); P.querySelectorAll("[data-apdp]").forEach(b=>b.onclick=()=>apDemo(b.dataset.apdp));   /* vB P2 connect-edges, vB P2 apiset */
- P.querySelectorAll("[data-hodp]").forEach(b=>b.onclick=()=>{location.hash="demo=busy&guide=off&connect="+b.dataset.hodp; location.reload()})};   /* vB P2 connect-edges; vB P2 handover: a state is a fresh load */
+ P.querySelectorAll("[data-hodp]").forEach(b=>b.onclick=()=>{location.hash="demo=busy&guide=off&connect="+b.dataset.hodp+wslQ(); location.reload()})};   /* vB P2 connect-edges; vB P2 handover: a state is a fresh load */
 /* vB P2 handover: review states, #demo=busy&guide=off&connect=ho-<state>. hoSeed runs beside cnxeSeed, hoBoot beside cnxeBoot */
 const HO_ST=[["ho-panel","Priya loses two workspaces"],["ho-panel-one","Priya loses one workspace"],["ho-panel-none","She loses one where she owns nothing"],["ho-role","Change role to a client"],["ho-remove","Remove Priya from the account"],["ho-receipt","After Hand over and remove"],["ho-bell","Records handed to you"],["ho-members","Remove on a Members tab"],["ho-client-user","Remove a client user"],["ho-disconnect","Disconnect a client-paid workspace"],["ho-client-remove","Client removes your access"],["ho-client-bell","Client's bell: Agency access"/* vB P2 r7-client2 */]];
 function hoSeed(){const s=CNX_HS; if(!/^ho-/.test(s)) return;
@@ -19302,9 +19318,14 @@ function cnxBoot(){const s=CNX_HS; if(!s) return; const nw=byId.nw, hl=cnxOwnLis
  if(s==="client-start") cli();   /* vB P2 no-paid-by: the paidby, client-sent, client-pay and after-client boots are gone */}
 /* ═══ end vB P2 foundation ═══ */
 
+/* vB P2 fix20b-layout : the Workspaces page layout. layout=card in the hash = Needs you card, no Work queue side panel;
+   no param = Work queue beside the table, as merged. Read once from the hash; a change reloads through demoHash, so the URL keeps it. */
+var WSL_C;
+function wsCard(){if(WSL_C===undefined){try{WSL_C=/(^|&)layout=card(&|$)/.test(decodeURIComponent(location.hash.replace(/^#/,"")))}catch(e){WSL_C=false}} return WSL_C}
+const wslQ=()=>wsCard()?"&layout=card":"";
 const HASHX=(()=>{const raw=decodeURIComponent(location.hash.replace(/^#/,""));const p={};let route="";
  raw.split("&").filter(Boolean).forEach(seg=>{const i=seg.indexOf("="),k=i<0?seg:seg.slice(0,i),v=i<0?"":seg.slice(i+1);
-  if(k==="as"||k==="guide"||k==="slow"||k==="chrome"||k==="model"||k==="cols"||k==="from"||k==="plan"||/^ws(q|status|usage|team|client|sort|page|size)$/.test(k)||/^ul(q|status|usage|sort|page|size)$/.test(k)||/^(act(q|ws|by|ty|date|page|size)|pp(q|group|inv|ws|role|page|size))$/.test(k)/* vB P2 fix13-state : Activity and Users keys */){p[k]=v;return}   /* vE E022: the Limits table's keys */   /* vE E021: the list's state */ if(!route) route=seg});
+  if(k==="as"||k==="guide"||k==="layout"/* vB P2 fix20b-layout */||k==="slow"||k==="chrome"||k==="model"||k==="cols"||k==="from"||k==="plan"||/^ws(q|status|usage|team|client|sort|page|size)$/.test(k)||/^ul(q|status|usage|sort|page|size)$/.test(k)||/^(act(q|ws|by|ty|date|page|size)|pp(q|group|inv|ws|role|page|size))$/.test(k)/* vB P2 fix13-state : Activity and Users keys */){p[k]=v;return}   /* vE E022: the Limits table's keys */   /* vE E021: the list's state */ if(!route) route=seg});
  return {route,p}})();
 /* vE E029, 23 Oct 2026: one role model (Hitesh's final setup); the access model switch and `model=atm` are gone. */
 const H0=HASHX.route?"#"+HASHX.route:"";
@@ -19747,7 +19768,7 @@ const DEMO_SCN=[["fresh","No workspaces yet"],["busy","Limits running out"],["ca
    Every other state stays reachable by its hash and is shown on the canvas. */
 const DEMO_GO=[["","Workspaces"],["request","Connect a client's account"],["approve","Client's approval page"],["code","Client's access code page"],["plan-own","Client's own plan only"],["plan-both","Client's own plan plus agency limits"],["lapsed","Client's plan has ended"],["ho-panel","Hand over a person's work"],["portal-banner","Bring in Agency Portal accounts"]];
 const DEMO_CANVAS="https://claude.ai/artifact/Cpm7nJrhhsLB8XzbcqDt1P";
-function demoGoTo(k){demoOpen=false; const h="demo=busy&guide=off"+(k?"&connect="+k:""); if(location.hash==="#"+h){location.reload(); return} location.hash=h; location.reload()}
+function demoGoTo(k){demoOpen=false; const h="demo=busy&guide=off"+(k?"&connect="+k:"")+wslQ(); if(location.hash==="#"+h){location.reload(); return} location.hash=h; location.reload()}
 const DEMO_SHORT={fresh:"Fresh account",busy:"Busy",calm:"Calm",crisis:"Crisis",many:"Many workspaces"};
 /* which showcase the current load is: the route says, not the fixtures */
 function demoScn(){const r=HASHX.route; if(!r||/^(setup|home|new-agency)$/.test(r)) return "fresh"; if(/^scale(=|$)/.test(r)) return "many"; const m=r.match(/^demo=?(.*)$/); return m?(m[1]||"busy"):null}   /* vE E021: #scale= is Many workspaces */
@@ -19781,7 +19802,8 @@ function demoWhoGroups(){
  const multi=DEMO_MULTI.map(([g,os])=>[g,os.filter(o=>o[0].indexOf("t:")===0?!!PEOPLE[o[0].slice(2)]&&ppl.indexOf(o[0].slice(2))<0&&demoAgencyPeople().indexOf(o[0].slice(2))>-1:!!byId[o[0].slice(2).split("|")[0]]).map(o=>({val:o[0],label:o[1]}))]);
  return [["Your team",team],["Client users",cl]].concat(multi).filter(x=>x[1].length)}
 function demoHash(parts){parts=parts.concat(cnxHashPart(parts));   /* vB P2 foundation */
- if(PLAN_TIER==="pro"&&!parts.some(p=>/^plan=/.test(p||""))) parts=parts.concat(["plan=pro"]); return parts.filter(Boolean).join("&")}   /* vE E004 */
+ if(PLAN_TIER==="pro"&&!parts.some(p=>/^plan=/.test(p||""))) parts=parts.concat(["plan=pro"]); if(wsCard()&&!parts.some(p=>/^layout=/.test(p||""))) parts=parts.concat(["layout=card"]);   /* vB P2 fix20b-layout */
+ return parts.filter(Boolean).join("&")}   /* vE E004 */
 function demoApplyPlan(v){demoGo(demoHash([demoRoute(),demoAsParam(),demoModelParam(),demoGuideParam(),"plan="+v]))}
 /* change 195, 11 Oct 2026 (Hitesh): "When we change anything in demo panel - screens
    should not be switched, user should stay on same with applied changes". Every
@@ -19820,6 +19842,7 @@ let demoKeepScroll=0;
 /* the route to keep when only the person changes: the current one, or demo=busy when there is none */
 function demoRoute(){return HASHX.route||""}
 function demoGuideParam(){return GUIDE_ON?"":"guide=off"}
+function demoApplyLayout(v){WSL_C=v==="card"; demoGo(demoHash([demoRoute(),demoAsParam(),demoModelParam(),demoGuideParam()]))}   /* vB P2 fix20b-layout : same screen, like every Demo-panel change */
 function demoApplyScn(n){
  if(n==="fresh"){demoGo(demoHash([demoModelParam(),demoGuideParam()]));return}
  if(n==="many"){demoGo(demoHash(["scale=119",demoAsParam(),demoModelParam(),demoGuideParam()]));return}   /* vE E021: the busy seed plus 110, 120 with your own (scaleTo counts CLIENTS, which leaves your own out) */
@@ -19854,11 +19877,13 @@ function demoSync(){
   <div class="dp-g"><div class="dp-t">Signed in as</div>
    <select class="dp-sel" data-dpwho aria-label="Signed in as">${groups.map(([g,os])=>`<optgroup label="${esc(g)}">${os.map(o=>`<option value="${esc(o.val)}"${o.val===va.val?" selected":""}${o.disabled?" disabled":""}>${esc(o.label)}</option>`).join("")}</optgroup>`).join("")}</select>
   </div>
+  <div class="dp-g"><div class="dp-t">Workspaces page</div>${[["panel","Work queue beside the table"],["card","Needs you card on top"]].map(([k,l])=>`<label class="dp-r"><input type="radio" name="dplayout" value="${k}"${(wsCard()?"card":"panel")===k?" checked":""}><span>${l}</span></label>`).join("")}</div>
   <div class="dp-g dp-go"><div class="dp-t">Go to</div>${DEMO_GO.map(([k,l])=>`<button type="button" class="menu-i" data-dpgo="${k}">${esc(l)}</button>`).join("")}</div>
   <div class="dp-g dp-all"><a class="dp-a" href="${DEMO_CANVAS}" target="_blank" rel="noopener">All screens on the Claude canvas<svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6.5 3.5h-3v9h9v-3M9.5 3.5h3v3M12.5 3.5 7.5 8.5"/></svg></a></div>`;
  if(P.innerHTML!==html) P.innerHTML=html;
  P.querySelector("[data-dpclose]").onclick=()=>{demoOpen=false;demoSync()};
  P.querySelectorAll("[name=dpscn]").forEach(r=>r.onchange=()=>{if(r.checked) demoApplyScn(r.value)});
+ P.querySelectorAll("[name=dplayout]").forEach(r=>r.onchange=()=>{if(r.checked) demoApplyLayout(r.value)});   /* vB P2 fix20b-layout */
  P.querySelectorAll("[name=dpplan]").forEach(r=>r.onchange=()=>{if(r.checked) demoApplyPlan(r.value)});   /* vE E004 */
  /* vE E084: the Product guide group went with the tour */
  if(P.querySelector("[data-dpreplay]")) P.querySelector("[data-dpreplay]").onclick=()=>{const id=tourReplayId(); if(!id) return; demoOpen=false; demoSync(); tourStart(id)};
@@ -23683,6 +23708,14 @@ table.organism.pin1 td:first-child{background:#fff}table.organism.pin1 tbody tr:
 .pp-chip-n{font-weight:500}.pp-chip-r{margin-left:2px;color:#6B7280;font-weight:400}.gapw{display:flex;flex-wrap:wrap;column-gap:12px;min-width:0}
 /* change 298 (audit P2-15) */
 .hero-card--still{cursor:default}.hero-card--still:hover{box-shadow:var(--shadow-xs)}
+/* vB P2 fix20b-layout : Needs you card (card layout only). Clickable like the hero cards were: pointer and the 1px ring on hover. The counts are links: underline on hover and focus. */
+button.wn-v,button.wn-dot{background:none;border:0;padding:0;margin:0;text-align:left;cursor:pointer}
+button.wn-dot{font:inherit}
+button.wn-v{font-family:inherit;align-self:flex-start}
+.wn-dot:hover,.wn-dot:focus-visible{text-decoration:underline;text-underline-offset:2px}
+.wn-hero button:focus-visible{outline:2px solid #1D4ED8;outline-offset:2px;border-radius:4px}
+.wn-hero:has(.wn-v:focus-visible){box-shadow:var(--shadow-xs),0 0 0 1px var(--gray-23)}
+tr.wq-r:focus{outline:2px solid #1D4ED8;outline-offset:-2px}
 .flash-tip{position:fixed;z-index:1100;transform:translateY(-50%);padding:8px;border-radius:4px;background:#1F2937;color:#F9FAFB;font-size:12px;line-height:18px;white-space:nowrap;box-shadow:var(--shadow-xs);pointer-events:none}
 body:has(#demoPill:not([hidden])) .page::after{content:"";display:block;height:32px}
 .ul3-g{color:#6B7280;font-weight:400}
