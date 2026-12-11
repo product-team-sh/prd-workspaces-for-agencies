@@ -6178,9 +6178,9 @@ const WS_ROLE_LINE={
 };
 const roleLine=r=>WS_ROLE_LINE[r]||"";
 /* vE E104: one line per role, shared by the role guide (E094) and the Invite users role menus */
-const ROLE_SUM_ORDER=["Owner","Admin","Member","Workspace Admin","Workspace Collaborator","Workspace Viewer"];
+const ROLE_SUM_ORDER=["Owner","Admin","Member","Workspace Owner","Workspace Admin","Workspace Member","Workspace Collaborator","Workspace Viewer"];   /* vB P2 roles-matrix: eight roles */
 const ROLE_SUM={Owner:"Everything, billing included",Admin:"Runs assigned workspaces",Member:"Works on their own records",
-  "Workspace Admin":"Runs the client’s campaigns","Workspace Member":"Works on their own records"/* vB P2 roles-twins-2 item 2 */,"Workspace Collaborator":"Email accounts and replies only","Workspace Viewer":"Sees everything, changes nothing"};
+  "Workspace Owner":"Their workspace, billing included","Workspace Admin":"Runs everything in their workspace"/* vB P2 roles-matrix: no "client" */,"Workspace Member":"Works on their own records"/* vB P2 roles-twins-2 item 2 */,"Workspace Collaborator":"Email accounts and replies only","Workspace Viewer":"Sees everything, changes nothing"};
 const roleItems=()=>CLIENT_ROLES.map(x=>({value:x,label:x,desc:roleLine(x)}));
 /* the radio list: a role as one field of a form (Add a workspace, Invite people) */
 const validEmail=v=>/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(String(v||"").trim());
@@ -7703,35 +7703,38 @@ function ppRolesHTML(){
  /* vE E029: a plain Gray 700 check for "can" (colour means "needs you" only), the dash for "cannot" */
  const Y='<span class="rl2-yes" aria-label="Can"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg></span>', N='<span class="rl-no rl3-no" aria-label="Cannot"></span>';
  /* vE E034: two column bands (Your team = cols 0-2, Client users = cols 3-5); the same class runs through header and body */
- const gc=i=>(i<3?"rl3-gt":"rl3-gc")+(i===3?" rl3-g2":"");
- const c=(v,i)=>`<td class="rl2-c ${gc(i)}">${v===1?Y:v===0?N:`<span class="rl2-t${v==="Own"?" rl2-own":""}">${v}</span>`}</td>`;
- const sec=t=>`<tr class="rl2-sec"><td class="rl2-l">${t}</td>${[0,1,2,3,4,5].map(i=>`<td class="${gc(i)}"></td>`).join("")}</tr>`;
+ const gc=i=>(i<3?"rl3-gt":"rl3-gc")+(i===3?" rl3-g2":"");   /* vB P2 roles-matrix: cols 0-2 your team, 3-7 workspace users */
+ const c=(v,i)=>`<td class="rl2-c ${gc(i)}">${v===1?Y:v===0?N:`<span class="rl2-t${(v==="Own"||v==="Own plan")?" rl2-own":""}">${v}</span>`}</td>`;
+ const sec=t=>`<tr class="rl2-sec"><td class="rl2-l">${t}</td>${[0,1,2,3,4,5,6,7].map(i=>`<td class="${gc(i)}"></td>`).join("")}</tr>`;
  const row=(l,vals)=>`<tr class="rl2-r"><td class="rl2-l">${l}</td>${vals.map(c).join("")}</tr>`;
  /* vE E094: one line under each role name says what the role is for, so the pick at Invite is easy */
  const RL_SUM=ROLE_SUM_ORDER.map(r=>ROLE_SUM[r]);   /* vE E104: the same lines now also sit under each role in Invite */
  const th=(b,i)=>`<th class="rl2-th ${gc(i)}"><b>${b}</b><span class="rl2-sum">${RL_SUM[i]}</span></th>`;
- const W=[["Open workspaces",["Every one","Assigned ones","Assigned ones","Their own","Their own","Their own"]]];
+ const W=[["Open workspaces",["Every one","Assigned ones","Assigned ones","Their own","Their own","Their own","Their own","Their own"]]];
  /* vE E094: 23 rows grouped into 11; a row merges only rows whose six answers were identical */
- const IN=[["See sequences, prospects, replies and reports",[1,1,"Own",1,1,1]],
-  ["Reply to prospects and set a reply’s outcome",[1,1,"Own",1,1,0]],
-  ["Connect email accounts; edit sender name and signature",[1,1,"Own",1,1,0]],
-  ["Export reports",[1,1,"Own",1,1,1]],
-  ["Add Do Not Contact entries",[1,1,"Own",1,1,0]],
-  ["Create, edit, pause and delete sequences and templates",[1,1,"Own",1,0,0]],
-  ["Change prospects and tasks; export prospects; remove Do Not Contact entries",[1,1,"Own",1,0,0]],
-  ["Warm-up, sending limits, use in sequences; disconnect or delete email accounts",[1,1,"Own",1,0,0]],
-  ["Buy email accounts",[1,1,"Own",0,0,0]]];
- const AC=[["Users, workspaces, limits, admin settings and Whitelabel",[1,1,0,0,0,0]],
-  ["Billing",[1,0,0,0,0,0]]];
+ const IN=[["See sequences, prospects, replies and reports",[1,1,"Own",1,1,"Own",1,1]],
+  ["Reply to prospects and set a reply’s outcome",[1,1,"Own",1,1,"Own",1,0]],
+  ["Connect email accounts; edit sender name and signature",[1,1,"Own",1,1,"Own",1,0]],
+  ["Export reports",[1,1,"Own",1,1,"Own",1,1]],
+  ["Add Do Not Contact entries",[1,1,"Own",1,1,"Own",1,0]],
+  ["Create, edit, pause and delete sequences and templates",[1,1,"Own",1,1,"Own",0,0]],
+  ["Change prospects and tasks; export prospects; remove Do Not Contact entries",[1,1,"Own",1,1,"Own",0,0]],
+  ["Warm-up, sending limits, use in sequences; disconnect or delete email accounts",[1,1,"Own",1,1,"Own",0,0]],
+  ["Buy email accounts",[1,1,"Own",1,"Own plan","Own",0,0]]];
+ const AC=[["Add people to their workspace",[1,1,0,1,"Own plan",0,0,0]],
+  ["Admin Settings in their workspace",[1,1,0,1,"Own plan",0,0,0]],
+  ["Billing for their workspace's own plan",[0,0,0,1,0,0,0,0]],
+  ["Users, workspaces, limits, admin settings and Whitelabel across the account",[1,1,0,0,0,0,0,0]],
+  ["Billing for the account",[1,0,0,0,0,0,0,0]]];   /* vB P2 roles-matrix: the three added Workspace Admin rights apply where the workspace pays for its own plan (open question) */
  return `<div class="mscrim" id="mscrim"><div class="modal rl" role="dialog" aria-modal="true" aria-labelledby="rlTitle">
   <div class="modal-h"><div><span class="semibold-3" id="rlTitle">What each role can do</span></div>
    <button class="ubtn" data-mclose aria-label="Close"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg></button></div>
   <div class="rl2-b">
-   <table class="rl2 rl2--six rl3"><thead><tr class="rl2-grp"><th class="rl2-l"></th><th colspan="3" class="rl3-gt"><span class="rl3-chip rl3-chip-t">Your team</span></th><th colspan="3" class="rl3-gc rl3-g2"><span class="rl3-chip rl3-chip-c">Workspace users</span></th></tr>
-    <tr><th class="rl2-can">Can they&hellip;</th>${th("Account Owner",0)}${th("Account Admin",1)}${th("Account Member",2)}${th("Workspace Admin",3)}${th("Workspace Collaborator",4)}${th("Workspace Viewer",5)}</tr></thead>
+   <table class="rl2 rl2--six rl3"><thead><tr class="rl2-grp"><th class="rl2-l"></th><th colspan="3" class="rl3-gt"><span class="rl3-chip rl3-chip-t">Your team</span></th><th colspan="5" class="rl3-gc rl3-g2"><span class="rl3-chip rl3-chip-c">Workspace users</span></th></tr>
+    <tr><th class="rl2-can">Can they&hellip;</th>${th("Account Owner",0)}${th("Account Admin",1)}${th("Account Member",2)}${th("Workspace Owner",3)}${th("Workspace Admin",4)}${th("Workspace Member",5)}${th("Workspace Collaborator",6)}${th("Workspace Viewer",7)}</tr></thead>
     <tbody>${W.map(([l,v])=>row(l,v)).join("")}${sec("Inside a workspace they open")}${IN.map(([l,v])=>row(l,v)).join("")}${sec("Across the account")}${AC.map(([l,v])=>row(l,v)).join("")}</tbody></table>
   </div>
-  <div class="rl2-f"><span><span class="rl-lg">${Y}Can</span><span class="rl-lg">${N}Cannot</span><span class="rl-lg"><b class="rl2-own">Own</b>Only the records they own</span></span><span>An Account Owner can&rsquo;t change, disable or remove another Account Owner.</span></div>
+  <div class="rl2-f"><span><span class="rl-lg">${Y}Can</span><span class="rl-lg">${N}Cannot</span><span class="rl-lg"><b class="rl2-own">Own</b>Only the records they own</span><span class="rl-lg"><b class="rl2-own">Own plan</b>Only in a workspace that pays for its own plan</span></span><span>An Account Owner can&rsquo;t change, disable or remove another Account Owner.</span></div>
   </div></div>`;
 }
 /* ══ change 114, 5 Oct 2026 (canvas rows 20b, 20c; doc 75): a person is a page.
@@ -7749,7 +7752,7 @@ let PERSON_TAB="access", PA_KIND="all", PA_WS="all";
 let PA_ED=null, SH_SKIP=false, SH_PUSHED=false, PX_MENU=false;
 const paEditing=p=>!!PA_ED&&PA_ED.key===p.key;
 const PX_CLIENT_R=["Workspace Admin","Workspace Collaborator","Workspace Viewer"];
-const PX_LAST_WHY="The last Account Owner can&rsquo;t be moved to a client role.", PX_OWN_WHY="Your own workspace has no workspace users.";
+const PX_LAST_WHY="The last Account Owner can&rsquo;t be moved to a workspace role.", PX_OWN_WHY="Your own workspace has no workspace users.";
 const PX_LOCK_WHY=()=>ME().role==="Owner"?OWNER_WHY:"An Account Admin can&rsquo;t change, disable or remove an Account Owner.";
 /* vE E073, 26 Oct 2026 (Hitesh picked direction B, experiments/x-handover): when a person loses a workspace, Save asks who takes their records there.
    DEMO DATA: the seed has no per-person ownership, so the counts below come from a hash of person and workspace (a quarter of pairs own nothing).
@@ -14351,16 +14354,16 @@ function wqbInner(){const W=wqbState(), n=o=>wqbOpen(o).length, nAll=n({tab:"all
  let sug=""; if(W.q&&!W.client){const q=W.q.toLowerCase(), ms=clients.filter(c=>c.name.toLowerCase().indexOf(q)>-1).slice(0,6);
   sug='<ul class="f-sug" role="listbox" id="wqbSug">'+(ms.length?ms.map((c,i)=>{const k=n({client:c.id,area:""}); return '<li role="option"'+(i===0?' class="is-on" aria-selected="true"':"")+'><button type="button" data-wc="'+cnxEsc(c.id)+'">'+(stopped.has(c.id)?"<i></i>":"")+cnxEsc(c.name)+(k?"<span>"+k+"</span>":"")+"</button></li>"}).join(""):'<li><p>No client called “'+cnxEsc(W.q)+"”</p></li>")+"</ul>"}
  const qv=W.client?wqbName(W.client):W.q;
- const tabs='<div class="t-tabs" id="wqbTabs" role="tablist" aria-label="Show">'+tab("all","All",nAll)+tab("mine","Mine",nMine)
-  +'<div class="f-search'+(W.client?" is-set":"")+'" role="search">'+wqbSvg(WQB_MAG,"")+'<input id="wqbQ" type="text" autocomplete="off" spellcheck="false" placeholder="Search client" aria-label="Search client" role="combobox" aria-expanded="'+!!sug+'" aria-controls="wqbSug" value="'+cnxEsc(qv)+'"'+(W.client?" readonly":"")+">"
-  +(W.client||W.q?'<button type="button" class="f-x" data-wclq aria-label="Clear client">'+wqbSvg(WQB_X,"")+"</button>":"")+sug+"</div></div>";
+ const tabs='<div class="t-tabs" id="wqbTabs" role="tablist" aria-label="Show">'+tab("all","All",nAll)+tab("mine","Mine",nMine)+"</div>";   /* vB P2 needs-you-default: search moves to the filter row, first (Hitesh 11 Dec) */
+ const search='<div class="f-search'+(W.client?" is-set":"")+'" role="search">'+wqbSvg(WQB_MAG,"")+'<input id="wqbQ" type="text" autocomplete="off" spellcheck="false" placeholder="Search client" aria-label="Search client" role="combobox" aria-expanded="'+!!sug+'" aria-controls="wqbSug" value="'+cnxEsc(qv)+'"'+(W.client?" readonly":"")+">"
+  +(W.client||W.q?'<button type="button" class="f-x" data-wclq aria-label="Clear client">'+wqbSvg(WQB_X,"")+"</button>":"")+sug+"</div>";
  const areas='<ul class="f-areas" id="wqbAreas" aria-label="Area">'+WQB_AREAS.map(a=>{const c=n({area:a[0]}), on=W.area===a[0];
   return '<li><button type="button" class="f-area'+(c?"":" is-zero")+'" data-wa="'+a[0]+'" aria-pressed="'+on+'"'+(on?' aria-label="'+a[1]+', picked. Clear"':"")+">"+wqbSvg(WQB_IC[a[0]][1],"")+a[1]+(on?wqbSvg(WQB_X,"f-clr"):c?"<b>"+c+"</b>":"")+"</button></li>"}).join("")+"</ul>";
  const ts=wqbOpen(), dn=W.done.filter(t=>wqbMatch(t)), lm=W.limbo.filter(t=>wqbMatch(t)), filtered=W.tab==="mine"||W.area||W.client; let board;
  if(!ts.length&&!dn.length&&!lm.length){const fine=W.client&&!W.area&&W.tab!=="mine"&&!stopped.has(W.client);
   board='<div id="wqbBoard" class="card wq-card t-quiet">'+WQB_QUIET+(filtered?"<h2>"+cnxEsc(wqbEmptyTitle())+"</h2>"+(fine?"<p>"+cnxEsc(wqbName(W.client))+" is sending.</p>":"")+'<button type="button" class="shd-button shd-button--tertiary" data-wclear>Clear filters</button>':"<h2>Nothing to do</h2><p>All "+clients.length+" clients are sending.</p>")+"</div>"}
  else board='<div id="wqbBoard" class="k-board">'+WQB_COLS.map((c,i)=>wqbCol(c,ts.filter(t=>t.s===i),"c"+i,false,i,lm.filter(t=>t.s===i))).join("")+wqbCol("Done today",dn,"done",true)+"</div>";
- return tabs+'<div class="wrap wq-wrap">'+areas+board+"</div>"+'<div id="wqbLayer">'+wqbLayer()+"</div>"}
+ return tabs+'<div class="wrap wq-wrap"><div class="f-row">'+search+areas+'</div>'+board+"</div>"+'<div id="wqbLayer">'+wqbLayer()+"</div>"}
 function wqbTask(id){const W=WQB; return W.tasks.concat(W.done,W.limbo).find(t=>t.id===id)}
 function wqbLayer(){const W=WQB, t=W.open&&wqbTask(W.open); if(!t) return ""; const f=t.facts||{}, done=!!t.done;
  const also=W.tasks.filter(o=>!o.hold&&o.id!==t.id&&o.c.length===1&&t.c.length&&o.c[0].id&&o.c[0].id===t.c[0].id), p=done?t.who:W.who[t.id];
@@ -14796,7 +14799,8 @@ document.addEventListener("click",e=>{const t=e.target; if(!t||!t.closest) retur
  else if(k==="api"){ORIGIN=null; ctx="agency"; asClient=false; AC.api=id; view={name:"apiint"}; render()}},true);
 /* ═══ end vB P2 r7-activity ═══ */
 function actPage(){setTimeout(actFill,0); setTimeout(actPgWire,0);   /* vB P2 act-pager */
- return `<div class="wrap act-wrap"><div class="act-tb">${actSearch("page")}${actDD("page","ws")}${actDD("page","by")}${actDD("page","ty")}${actDate("page")}${actExport("page")}</div><section class="act-card">${actLogHTML("page")}</section>${actPager()}</div>`}
+ if(ACTV.page&&ACTV.page.ty) ACTV.page.ty=null;   /* vB P2 needs-you-default: no activity-type filter on the Activity page (Hitesh 11 Dec); a stale type choice must not filter unseen */
+ return `<div class="wrap act-wrap"><div class="act-tb">${actSearch("page")}${actDD("page","ws")}${actDD("page","by")}${actDate("page")}${actExport("page")}</div><section class="act-card">${actLogHTML("page")}</section>${actPager()}</div>`}
 function actRecTab(c){const S=ACTV.rec; if(S.id!==c.id){Object.assign(S,{id:c.id,by:null,ty:null,n:20,pg:1,date:null,q:""}/* vB P2 r7-activity */); if(ACTV.open&&ACTV.open.surf==="rec") ACTV.open=null} setTimeout(actFill,0); setTimeout(()=>actPgWire("rec"),0);   /* vB P2 r7-activity */
  return `<div class="act-recw"><div class="act-tb">${actSearch("rec")}${actDD("rec","by")}${actDD("rec","ty")}${actDate("rec")}${actExport("rec")}</div><section class="act-card">${actLogHTML("rec")}</section>${actPager("rec")}</div>`/* vB P2 fix3-L6 : E117 */}
 /* a user's panel on Users: what they did and when they signed in. Sign-ins live here now, not in a Users column */
@@ -14857,14 +14861,13 @@ function actClientRows(wsId){const staff=n=>!!n&&Object.keys(PEOPLE).some(k=>PEO
  return actAll().filter(e=>e.ws===wsId&&(ACT_K[e.k]||ACT_K.note)[3]&&(e.k==="handover"||!staff((e.a||{}).who)))
   .map(e=>Object.assign({},e,{by:staff(e.by)?AGENCY.name:e.by},e.k==="handover"?{k:"note",a:{t:"Records in "+((byId[wsId]||{}).name||e.wn||"")+" were handed over to a new owner"}}:{}))}
 /* review states: #demo=busy&guide=off&connect=<state> */
-const ACT_STATES=[["act","Activity: the whole account"],["act-type","Activity: activity types open"],["act-ws","Activity: one workspace"],["act-user","Activity: one user"],["act-empty","Activity: no match"],
+const ACT_STATES=[["act","Activity: the whole account"],["act-ws","Activity: one workspace"],["act-user","Activity: one user"],["act-empty","Activity: no match"],
  ["act-record","Activity: a workspace's Activity tab"],["act-person","Activity: a user's panel on Users"],["act-users","Activity: Users without sign-in data"],["act-admin","Activity: as an Account Admin"],["act-member","Activity: an Account Member has no Admin Panel"]];
 function actGo(s){IVX_BACK=null; solo=false; PREVIEW=false; CLIENT_SESSION=false; ACTING_EMAIL=null; asClient=false; ctx="agency"; inMod=null; openSeq=null; openProspect=null; openReply=null; modal=null;
  me_=s==="act-admin"?"priya":s==="act-member"?"sam":"owner"; view={name:"activity"}; Object.assign(ACTV.page,{ws:null,by:null,ty:null,date:null,n:20,pg:1,sz:25/* vB P2 act-pager */,q:""/* vB P2 r7-activity */}); ACTV.open=null; ACTV.dateOpen=false;
- if(s==="act-type") actOpen("page","ty");
  if(s==="act-ws") ACTV.page.ws=["nw"];
  if(s==="act-user") ACTV.page.by=["Priya Nair"];
- if(s==="act-empty"){ACTV.page.ws=["cp"]; ACTV.page.ty=["billing"]}
+ if(s==="act-empty"){ACTV.page.ws=["cp"]; ACTV.page.by=["Sam Doshi"]}   /* vB P2 needs-you-default: no type filter, so a workspace and a user with nothing in common */
  if(s==="act-record"){view={name:"record",id:"nw"}; tab="activity"}
  if(s==="act-users"||s==="act-person") view={name:"people"};
  if(s==="act-person") setTimeout(()=>{try{pnOpen("t:priya")}catch(x){console.error(x)}},700)}
@@ -19751,11 +19754,11 @@ function cnxBoot(){const s=CNX_HS; if(!s) return; const nw=byId.nw, hl=cnxOwnLis
  if(s==="client-start") cli();   /* vB P2 no-paid-by: the paidby, client-sent, client-pay and after-client boots are gone */}
 /* ═══ end vB P2 foundation ═══ */
 
-/* vB P2 fix20b-layout : the Workspaces page layout. layout=card in the hash = Needs you card, no Work queue side panel;
-   no param = Work queue beside the table, as merged. Read once from the hash; a change reloads through demoHash, so the URL keeps it. */
+/* vB P2 fix20b-layout : the Workspaces page layout. Default (no param) = Needs you card, no Work queue side panel (needs-you-default, 11 Dec);
+   layout=panel = Work queue beside the table. Read once from the hash; a change reloads through demoHash, so the URL keeps it. */
 var WSL_C;
-function wsCard(){if(WSL_C===undefined){try{WSL_C=/(^|&)layout=card(&|$)/.test(decodeURIComponent(location.hash.replace(/^#/,"")))}catch(e){WSL_C=false}} return WSL_C}
-const wslQ=()=>wsCard()?"&layout=card":"";
+function wsCard(){if(WSL_C===undefined){try{WSL_C=!/(^|&)layout=panel(&|$)/.test(decodeURIComponent(location.hash.replace(/^#/,"")))}catch(e){WSL_C=true}} return WSL_C}   /* vB P2 needs-you-default: the Needs you card on top is the default; layout=panel keeps the Work queue beside the table */
+const wslQ=()=>wsCard()?"":"&layout=panel";
 const HASHX=(()=>{const raw=decodeURIComponent(location.hash.replace(/^#/,""));const p={};let route="";
  raw.split("&").filter(Boolean).forEach(seg=>{const i=seg.indexOf("="),k=i<0?seg:seg.slice(0,i),v=i<0?"":seg.slice(i+1);
   if(k==="as"||k==="guide"||k==="layout"/* vB P2 fix20b-layout */||k==="slow"||k==="chrome"||k==="model"||k==="cols"||k==="from"||k==="plan"||/^ws(q|status|usage|team|client|sort|page|size)$/.test(k)||/^ul(q|status|usage|sort|page|size)$/.test(k)||/^(act(q|ws|by|ty|date|page|size)|pp(q|group|inv|ws|role|page|size))$/.test(k)/* vB P2 fix13-state : Activity and Users keys */){p[k]=v;return}   /* vE E022: the Limits table's keys */   /* vE E021: the list's state */ if(!route) route=seg});
@@ -20235,7 +20238,7 @@ function demoWhoGroups(){
  const multi=DEMO_MULTI.map(([g,os])=>[g,os.filter(o=>o[0].indexOf("t:")===0?!!PEOPLE[o[0].slice(2)]&&ppl.indexOf(o[0].slice(2))<0&&demoAgencyPeople().indexOf(o[0].slice(2))>-1:!!byId[o[0].slice(2).split("|")[0]]).map(o=>({val:o[0],label:o[1]}))]);
  return [["Your team",team],["Workspace users",cl]].concat(multi).filter(x=>x[1].length)}
 function demoHash(parts){parts=parts.concat(cnxHashPart(parts));   /* vB P2 foundation */
- if(PLAN_TIER==="pro"&&!parts.some(p=>/^plan=/.test(p||""))) parts=parts.concat(["plan=pro"]); if(wsCard()&&!parts.some(p=>/^layout=/.test(p||""))) parts=parts.concat(["layout=card"]);   /* vB P2 fix20b-layout */
+ if(PLAN_TIER==="pro"&&!parts.some(p=>/^plan=/.test(p||""))) parts=parts.concat(["plan=pro"]); if(!wsCard()&&!parts.some(p=>/^layout=/.test(p||""))) parts=parts.concat(["layout=panel"]);   /* vB P2 fix20b-layout; needs-you-default: only the panel layout needs the param */
  return parts.filter(Boolean).join("&")}   /* vE E004 */
 function demoApplyPlan(v){demoGo(demoHash([demoRoute(),demoAsParam(),demoModelParam(),demoGuideParam(),"plan="+v]))}
 /* change 195, 11 Oct 2026 (Hitesh): "When we change anything in demo panel - screens
@@ -22605,7 +22608,7 @@ button.rmt-who:hover{color:#1D4ED8;text-decoration:underline;text-underline-offs
 .modal.inv-b{max-height:calc(100vh - 40px);display:flex;flex-direction:column}.modal.inv-b .modal-b{overflow:auto;flex:1 1 auto;min-height:0}.modal.inv-b .modal-h,.modal.inv-b .modal-f{flex:none}
 
 /* 4 Oct 2026, change 103: the roles sheet as canvas row 13 C2. Two tables on Gray 50, white cards with an 8px radius, 40px rows, the legend in the footer. */
-.modal.rl{width:min(1064px,96vw);padding:0;max-height:calc(100vh - 40px);display:flex;flex-direction:column}
+.modal.rl{width:min(1240px,96vw);padding:0;max-height:calc(100vh - 40px);display:flex;flex-direction:column}
 .modal.rl .modal-h{flex:none}.modal.rl .modal-h>div{display:flex;flex-direction:column;gap:4px}.rl2-sub{font-size:12px;line-height:16px;color:#6b7280}
 .rl2-b{padding:16px 24px 20px;display:flex;flex-direction:column;gap:20px;background:#f9fafb;overflow:auto;flex:1 1 auto;min-height:0}
 .rl2-cap{display:flex;align-items:baseline;gap:10px;margin-bottom:10px}.rl2-cap b{font-size:14px;font-weight:600;color:#111827}.rl2-cap span{font-size:12px;color:#6b7280}
@@ -28452,6 +28455,9 @@ div[style*="calc(100vh - 13.5rem)"]:has([data-utpvp]){height:auto!important;max-
 .f-sug button span{margin-left:auto;font-size:12px;color:#6B7280;font-variant-numeric:tabular-nums}
 .f-sug p{margin:0;padding:8px 12px;font-size:14px;line-height:20px;color:#6B7280}
 .f-areas{display:flex;gap:8px;margin:0 0 16px;padding:0;list-style:none}
+.f-row{display:flex;align-items:center;gap:8px;margin:0 0 16px}/* vB P2 needs-you-default: search first, then the area buttons */
+.f-row .f-areas{margin:0}
+.f-row .f-search{margin:0;flex:none}
 .f-areas li{flex:none}
 .f-area{display:inline-flex;align-items:center;gap:6px;height:32px;margin:0;padding:0 12px;box-sizing:border-box;border:1px solid #D1D5DB;border-radius:4px;background:#fff;font:inherit;font-size:14px;line-height:20px;font-weight:500;color:#374151;white-space:nowrap;cursor:pointer;transition:background .12s,border-color .12s,color .12s}
 .f-area:hover{background:#F9FAFB}
@@ -28478,7 +28484,9 @@ div[style*="calc(100vh - 13.5rem)"]:has([data-utpvp]){height:auto!important;max-
 .t-quiet p+p{margin-top:0}
 @media (max-width:700px){
  .t-tabs{flex-wrap:wrap;row-gap:0}
- .f-search{order:-1;flex:1 1 100%;width:auto;margin:12px 0 0}
+ .f-row{flex-wrap:wrap;margin:12px 0 16px}
+ .f-row .f-search{flex:1 1 100%;width:auto}
+ .f-row .f-areas{margin:0 -16px;flex:1 1 100%}
  .f-areas{margin:0 -16px 16px;padding:0 16px;overflow-x:auto;scrollbar-width:none}
  .f-areas::-webkit-scrollbar{display:none}
  .k-col h2{position:static}
