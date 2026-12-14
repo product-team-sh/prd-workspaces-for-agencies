@@ -3874,13 +3874,15 @@ function agencyUsage(c){
   top=worst.tone==="paused"
    ?""   /* vE E144 F13: the used-up banner is limBanner, at the top of every module page */
    :stopBar("warn",`${nm} ${pl?"are":"is"} at ${Math.floor(worst.pct*100)}% with ${daysLeft} day${daysLeft===1?"":"s"} left.`,"",goBtn("Raise limit","linkbtn",worst.k),"ws-nearbar")}   /* vE E144 F13: the same alert, amber */
- const frame=(body,acts)=>`<div class="ubf"><nav class="ubf-side" aria-label="${ubName()}">${UB_SET?`<button type="button" class="ubf-back" data-ubback>${UBF_I.back}Back to Settings</button>`:""}<div class="ubf-nav${UB_SET?"":" ubf-nb"}${acts?"":" ubf-na"}">${[["allow","Limits",UBF_I.lim],["buy","Email Account Infrastructure",UBF_I.mail]].map(([k,l,i])=>`<button type="button" class="ubf-it" data-ubtab="${k}"${UB_TAB===k?' aria-current="page"':""}>${i}${l}</button>`).join("")}</div></nav><div class="ubf-main"><div class="ubf-acts">${acts||""}</div>${body}</div></div>`;   /* vE E166 */   /* vB P2 r3-client-look  F14: back link only when Settings opened the page */
+ const PE_ON=cnxpProdEnded(c);/* vB P2 plan-ended-prod */
+ const frame=(body,acts)=>`<div class="ubf"><nav class="ubf-side" aria-label="${ubName()}">${UB_SET?`<button type="button" class="ubf-back" data-ubback>${UBF_I.back}Back to Settings</button>`:""}<div class="ubf-nav${UB_SET?"":" ubf-nb"}${acts?"":" ubf-na"}">${[["allow",PE_ON?"Platform":"Limits"/* vB P2 plan-ended-prod : production's tab name */,UBF_I.lim],["buy","Email Account Infrastructure",UBF_I.mail]].map(([k,l,i])=>`<button type="button" class="ubf-it" data-ubtab="${k}"${UB_TAB===k?' aria-current="page"':""}>${i}${l}</button>`).join("")}</div></nav><div class="ubf-main"><div class="ubf-acts">${acts||""}</div>${body}</div></div>`;   /* vE E166 */   /* vB P2 r3-client-look  F14: back link only when Settings opened the page */
  if(UB_TAB==="buy") return frame(mailPurchasesHTML(c,asClient)||`<div class="panel"><div class="panel-b"><span class="sub">Nothing bought through Saleshandy for ${c.name} yet.</span></div></div>`);
  /* change 303, 16 Oct 2026 (Hitesh: "make tables same in both view ... match it with what we have in client view").
     E003, 23 Oct 2026 (Hitesh: "we should have CTAs for account users for changing limits or managing resources when
     they are on Usage and billing screen inside individual workspace but as a client user I will only see this table
     without any option"): the client's table as it is, no action column; the actions sit right-aligned in the tab
     row (auActs). Someone with neither permission reads the table as the client does. */
+ if(PE_ON) return frame(cnxpProdEndedHTML(c),"");/* vB P2 plan-ended-prod : the plan has ended: production's page, nothing from Workspaces */
  const cb=asClient?cnxClientBill(c):"";   /* vB P2 foundation: W9. vB P2 no-paid-by: only a connected workspace shows its own plan and Credits here; every other workspace is vE's table alone */
  /* vB P2 usage-connected: a connected workspace shows the limits the agency set, then its own plan below */
  RLT_RO=true; let sheet; try{sheet=rlSheetHTML(c)}finally{RLT_RO=false}   /* vE E166: the record's Limits table, read only */
@@ -6994,24 +6996,28 @@ function rlPace(k,r){const p=paceLine(k,r); return p==="None left"?"":p}
 let RLT_RO=false; const rltCro=c=>asClient&&RLT_RO&&!(c.cnOwn&&!c.own), rltAsk=c=>rltCro(c)&&cnxpOnClient(c)&&cnxpBillMe(c)/* vB P2 dec11-billing : C4 */;/* vB P2 fix23-budget : the row's Buy more and Upgrade Now only on Workspace's plan */   /* vB P2 fix-s22 */   /* a connected workspace keeps its two-source layout */   /* vE E166: Usage & billing reads the record's Limits table, no pencils */
 function rlRowHTML(k,c,gate){const R=RES[k], unl=!!R.unlimited, r=R.rows[c.id]; if(unl&&!unlHas(c.id)) return ""; if(!unl&&!r) return "";
  const two=cnxpStack(c), lapS=two&&!!cnxpO(c).lapsed, cp=cnxpOnClient(c), lap=cp&&(!!cnxpO(c).lapsed||cnxpNoPlan(c)), S=(cp&&!lap||two&&!lapS)&&!unl?(cnxpSrcOf(c)[k]||null):null;/* vB P2 dec11-billing : C2, two sources on Your plan when the workspace has its own plan *//* vB P2 fix21-source : one source */
- const lvl=R.kind==="level", sub=lvl?R.nature:ulrRenewTxt(k), rn=lvl||lap?"&ndash;":two&&!unl?(lapS?(r&&r.cap>0?(ulrRule(k).cli||"Does not renew"):"&ndash;"):cnxpRen(k,c,ulrRule(k).cli||"Does not renew")):S?S.ren/* vB P2 fix21-source : the client plan's own renewal date */:(ulrRule(k).cli||"Does not renew")/* vB P2 fix-s10 : nothing renews on an ended plan */, cls=`rlt-row ulr-tr${FOCUS_LIM===k?" is-focus":""}${unl?" is-unl":""}`;
- let used, gauge, lim, last, zero=false, eu=0, ec=0, bk=asClient&&!cp&&(CNXP_KS.indexOf(k)>-1||k==="sends"||k==="active_prospects")?((c.bought||{})[k]||0):0;/* vB P2 fix4-D *//* vB P2 r5-client */
+ const lvl=R.kind==="level", sub=lvl?R.nature:ulrRenewTxt(k), rn=lvl||lap?"&ndash;":two&&!unl?(lapS?(r&&r.cap>0?(ulrRule(k).cli?(asClient?cnxEsc(AGENCY.name):"Your limits")+" "+ulrRule(k).cli:"Does not renew"):"&ndash;")/* vB P2 two-source : the source named */:cnxpRen(k,c,ulrRule(k).cli||"Does not renew")):S?S.ren/* vB P2 fix21-source : the client plan's own renewal date */:(ulrRule(k).cli||"Does not renew")/* vB P2 fix-s10 : nothing renews on an ended plan */, cls=`rlt-row ulr-tr${FOCUS_LIM===k?" is-focus":""}${unl?" is-unl":""}`;
+ let ownT='', used, gauge, lim, last, zero=false, eu=0, ec=0, bk=asClient&&!cp&&(CNXP_KS.indexOf(k)>-1||k==="sends"||k==="active_prospects")?((c.bought||{})[k]||0):0;/* vB P2 fix4-D *//* vB P2 r5-client */
  if(unl){used=f(unlUsed(k,c.id)); gauge='<span class="ulr-bar is-none"></span>'; lim=c.own||RLT_RO?`<span class="ulr-lv">${UNL_TXT}</span>`:`<span class="ulr-lb ulr-ro"><span class="ulr-vv"><span class="ulr-lv">${UNL_TXT}</span></span>${ULR_PEN0}</span>`; last='<span class="ulr-pace is-q">&ndash;</span>'}
  else if(gate){used=f(r.used+(two&&S?S.used:0)); gauge='<span class="ulr-bar is-none"></span>'; lim='<span class="ulr-lv rlt-ns">Not set</span>'; last='<span class="ulr-pace is-q">&ndash;</span>'}
  else{const v=rlDv(k,c.id); eu=cp?(lap?((cnxpSrcOf(c)[k]||{}).used||0)/* vB P2 fix21-source : an ended plan keeps what was used */:S?S.used:r.used):r.used+(two&&S?S.used:0); ec=cp?(lap?0:S?S.cap:v):v+bk+(two&&S?S.cap:0);/* vB P2 dec11-billing : C2, used and percent count both sources *//* vB P2 fix21-source : one source */ const lv=ulrLv(c,eu,ec), p=ulPct(eu,ec), w=ec>0?Math.min(100,eu/ec*100):lv===2?100:0, L=ulrLast(k,{used:eu},ec);
   zero=ec===0&&!eu;   /* a limit of 0 with nothing used draws no bar, as Unlimited does */
-  used=f(eu); gauge=zero?'<span class="ulr-bar" role="img" aria-label="0% used" data-ulrlv="0"><span style="width:0%"></span></span>':`<span class="ulr-bar" role="img" aria-label="${lv===2?"Used up":p+"% used"}" data-ulrlv="${lv}"><span style="width:${+w.toFixed(1)}%;background:${c.disabled?UL3_GREY:useCol(eu,ec)}"></span></span>`; lim=cp?(RLT_RO?`<span class="ulr-lv">${f(ec)}</span>`:`<span class="ulr-lb ulr-ro"><span class="ulr-vv"><span class="ulr-lv">${f(ec)}</span></span>${ULR_PEN0}</span>`)/* vB P2 fix21-source : the client plan's amount, read only, no pencil */:c.own||RLT_RO?`<span class="ulr-lv">${bk===Infinity?UNL_TXT:f(r.cap+bk)}</span>`/* vB P2 fix2-s10 */:rlLimHTML(k,c); last=zero?'<span class="ulr-pace">0%</span>':`<span class="ulr-pace${L.x?" is-"+L.x:""}">${ulrPctT(L)}</span>`/* vB P2 r5-client */}/* vB P2 fix-s11 */
+  used=f(eu); gauge=zero?'<span class="ulr-bar" role="img" aria-label="0% used" data-ulrlv="0"><span style="width:0%"></span></span>':`<span class="ulr-bar" role="img" aria-label="${lv===2?"Used up":p+"% used"}" data-ulrlv="${lv}"><span style="width:${+w.toFixed(1)}%;background:${c.disabled?UL3_GREY:useCol(eu,ec)}"></span></span>`; lim=cp?(RLT_RO?`<span class="ulr-lv">${f(ec)}</span>`:`<span class="ulr-lb ulr-ro"><span class="ulr-vv"><span class="ulr-lv">${f(ec)}</span></span>${ULR_PEN0}</span>`)/* vB P2 fix21-source : the client plan's amount, read only, no pencil */:c.own||RLT_RO?`<span class="ulr-lv">${bk===Infinity?UNL_TXT:two&&r.cap>0?f(r.used)+" of "+f(r.cap+bk):f(r.cap+bk)}</span>`/* vB P2 fix2-s10 *//* vB P2 two-source : used of the limit */:rlLimHTML(k,c,two); last=zero?'<span class="ulr-pace">0%</span>':`<span class="ulr-pace${L.x?" is-"+L.x:""}">${ulrPctT(L)}</span>`/* vB P2 r5-client */}/* vB P2 fix-s11 */
  if(lap&&!unl&&!gate){lim='<span class="ulr-lv"><span class="rlt-nov">&ndash;</span></span>'; last='<span class="ulr-pace is-q">&ndash;</span>'}/* vB P2 fix21-source : an ended client plan has no limit: Limit and Usage read a dash, never 0 and a red bar */
  /* vB P2 fix3-O5: a zero figure is written 0 and 0%, never a dash (a dash means no score or not applicable) */
+ /* vB P2 two-source (14 Dec 2026, direction F): each source reads used of amount, and the bar is cut in two, their plan first, then the agency's limit */
+ ownT=S?(S.cap>0&&!gate?`${f(S.used)} of ${f(S.cap)}`:f(S.cap)):(lapS&&!unl)||zero?"0":'<span class="rlt-nov">&ndash;</span>';
+ if(two&&S&&!unl&&!gate&&!zero&&S.cap>0&&eu>=0&&ec-S.cap>0){const ac=ec-S.cap, nm=asClient?[cnxEsc(AGENCY.name)]:["Your limits"], on=asClient?"Your plan":"Their plan", sg=(u,t)=>`<span class="ts-seg" style="flex-grow:${t}"><span style="width:${+(Math.min(100,t>0?u/t*100:0)).toFixed(1)}%;background:${c.disabled?UL3_GREY:useCol(eu,ec)}"></span></span>`;
+  gauge=`<span class="ts-sb" role="img" aria-label="${on} ${f(S.used)} of ${f(S.cap)}, ${nm[0]} ${f(r.used)} of ${f(ac)}" data-ulrlv="${ulrLv(c,eu,ec)}">${sg(S.used,S.cap)}${sg(r.used,ac)}</span>`}
  if(/&ndash;/.test(last)){gauge='<span class="rlt-nov">&ndash;</span>'; last=""}/* vB P2 fix2-s11: one dash style, at the Usage column's left edge */
  return `<tr class="${cls}" id="rlim-${k}" data-rl="${k}"${unl?` data-unl="${k}"`:""}><td class="rlt-c1"><div class="ulr-ws"><span class="rlt-rn${lvl?" is-nosub":""}"><span class="ulr-nm">${R.label}</span>${lvl?"":`<span class="sub rlt-rnsub">${sub}</span>`}</span></div></td>`
-  +`<td class="ulr-ur rlt-c2"${two?' data-l="Used"':""}><span class="ulr-num">${used}</span></td>${two?`<td class="ulr-cl rlt-own" data-l="${asClient?"From your plan":"From their plan"}">${RLT_RO?`<span class="ulr-lv">${S?f(S.cap):(lapS&&!unl)||zero?"0":'<span class="rlt-nov">&ndash;</span>'}</span>`:`<span class="ulr-lb ulr-ro"><span class="ulr-vv"><span class="ulr-lv">${S?f(S.cap):(lapS&&!unl)||zero?"0":'<span class="rlt-nov">&ndash;</span>'}</span></span>${ULR_PEN0}</span>`}</td>`:""}<td class="ulr-cl${two?" rlt-ag":""}"${two?` data-l="${asClient?"From "+cnxEsc(AGENCY.name):"From your plan"}"`:""}>${lim}</td>${two&&RLT_RO&&asClient?`<td class="ulr-cl rlt-left" data-l="Left"><span class="ulr-lv">${unl?UNL_TXT:(S||lapS&&!unl||zero)&&!gate?f(Math.max(0,ec-eu)):'<span class="rlt-nov">&ndash;</span>'}</span></td>`:""}<td class="ulr-gc">${gauge}</td><td class="ulr-pc">${last}</td><td class="rlt-rnc"${two?' data-l="Renewal"':""}>${zero||rn==="&ndash;"?'<span class="rlt-dash">&ndash;</span>':rn}</td>${rltCro(c)?`<td class="rlt-ac">${rltAsk(c)&&!unl&&!gate&&!zero&&ulrLv(c,eu,ec)===2?(CNXP_KS.indexOf(k)>-1?`<button type="button" class="linkbtn" data-cnxpbuyk="${c.id}|${k}" aria-haspopup="dialog">Buy more</button>`:(k==="sends"||k==="active_prospects")?(cnxpBillMe(c)?`<button type="button" class="linkbtn" data-e166buy="${c.id}">Upgrade Now</button>`:"")/* vB P2 dec11-billing : C4 *//* vB P2 fix5-D */:`<a class="linkbtn" href="mailto:${Object.values(PEOPLE).filter(p=>p.role==="Owner"&&!p.disabled&&!p.invited).map(p=>p.email).join(",")}?subject=${encodeURIComponent(c.name+": "+R.label+" are used up")}">Ask ${cnxEsc(AGENCY.name)}</a>`)/* vB P2 fix4-D */:""}</td>`:""}</tr>`}/* vB P2 fix-s11 */   /* vB P2 fix3-O5: the client roles share one column set (E159) */
+  +`<td class="ulr-ur rlt-c2"${two?' data-l="Used"':""}><span class="ulr-num">${used}</span></td>${two?`<td class="ulr-cl rlt-own" data-l="${asClient?"Your plan":lapS?"Their plan ended":"Their plan"}">${RLT_RO?`<span class="ulr-lv">${ownT}</span>`:`<span class="ulr-lb ulr-ro"><span class="ulr-vv"><span class="ulr-lv">${ownT}</span></span>${ULR_PEN0}</span>`}</td>`:""}<td class="ulr-cl${two?" rlt-ag":""}"${two?` data-l="${asClient?cnxEsc(AGENCY.name):"Your limits"}"`:""}>${lim}</td>${two&&RLT_RO&&asClient?`<td class="ulr-cl rlt-left" data-l="Left"><span class="ulr-lv">${unl?UNL_TXT:(S||lapS&&!unl||zero)&&!gate?f(Math.max(0,ec-eu)):'<span class="rlt-nov">&ndash;</span>'}</span></td>`:""}<td class="ulr-gc">${gauge}</td><td class="ulr-pc">${last}</td><td class="rlt-rnc"${two?' data-l="Renewal"':""}>${zero||rn==="&ndash;"?'<span class="rlt-dash">&ndash;</span>':rn}</td>${rltCro(c)?`<td class="rlt-ac">${rltAsk(c)&&!unl&&!gate&&!zero&&ulrLv(c,eu,ec)===2?(CNXP_KS.indexOf(k)>-1?`<button type="button" class="linkbtn" data-cnxpbuyk="${c.id}|${k}" aria-haspopup="dialog">Buy more</button>`:(k==="sends"||k==="active_prospects")?(cnxpBillMe(c)?`<button type="button" class="linkbtn" data-e166buy="${c.id}">Upgrade Now</button>`:"")/* vB P2 dec11-billing : C4 *//* vB P2 fix5-D */:`<a class="linkbtn" href="mailto:${Object.values(PEOPLE).filter(p=>p.role==="Owner"&&!p.disabled&&!p.invited).map(p=>p.email).join(",")}?subject=${encodeURIComponent(c.name+": "+R.label+" are used up")}">Ask ${cnxEsc(AGENCY.name)}</a>`)/* vB P2 fix4-D */:""}</td>`:""}</tr>`}/* vB P2 fix-s11 */   /* vB P2 fix3-O5: the client roles share one column set (E159) */
 function rlSheetHTML(c){const gate=limGate(c); const srcBar=cnxpSrcBar(c);/* vB P2 fix21-source : the switch heads the card */   /* change E002: no limit yet reads "Not set", never "None left" */
  const rows=RKA.map(k=>rlRowHTML(k,c,gate)).join("");
  if(!rows) return `<div class="panel rlt-sheet"><p class="sub rlt-own">On its own plan.</p></div>`;
  const two=cnxpStack(c), lft=two&&RLT_RO&&asClient, cpl=cnxpOnClient(c);/* vB P2 dec11-billing : C2, Your plan on top of its own plan: a column per source *//* vB P2 fix21-source : one source: no second column, no Left column */
- return `<div class="panel rlt-sheet">${srcBar}${c.own||RLT_RO?"":`<div data-rlsumw>${rlSumHTML()}</div>`}<table class="ulr-t ulr-tp rlt-t2${two?" rlt-two":""}${RLT_RO?" rlt-ro":""}${lft?" rlt-cl":""}${rltCro(c)?" rlt-cro":""}" ${c.own?"":` style="--ulr-uw:${rlUw(c)}ch;--ulr-lvw:${rlLvw(c)}ch"`}><colgroup><col class="ulr-c1"><col class="ulr-cu">${two?'<col class="rlt-cown">':""}<col class="ulr-cv">${lft?'<col class="rlt-cleft">':""}<col class="ulr-cg"><col class="ulr-cp"><col class="rlt-crn">${rltCro(c)?'<col class="rlt-cac">':""}</colgroup>
-  <thead><tr class="th-one"><th>Resource</th><th class="ulr-r">Used</th>${two?`<th class="ulr-r ulr-lh">${asClient?"From your plan":"From their plan"/* vB P2 dec11-billing : C7 */}</th>`:""}<th class="ulr-r ulr-lh">${two?(asClient?`<span class="rlt-hn"${AGENCY.name.length>16?` title="From ${cnxEsc(AGENCY.name)}"`:""}>From ${cnxEsc(AGENCY.name)}</span>`:"From your plan"/* vB P2 dec11-billing : C2, the switch's own words */):"Limit"/* vB P2 fix8-overflow : G2-84 */}</th>${lft?'<th class="ulr-r rlt-lh">Left</th>':""}<th class="ulr-p ulr-gh" colspan="2">Usage</th><th class="rlt-rnh">Renewal</th>${rltCro(c)?`<th class="rlt-ach"${rltAsk(c)?' aria-label="Actions"':""}></th>`:""}</tr></thead><tbody>${rows}</tbody></table>${c.own||RLT_RO||cpl?"":`<div class="e164-dock e173-dock" data-rldock>${rlDockHTML2(c)}</div>`}</div>`}   /* vE E173 */
+ return `<div class="panel rlt-sheet">${srcBar}${c.own||RLT_RO?"":`<div data-rlsumw>${rlSumHTML()}</div>`}<table class="ulr-t ulr-tp rlt-t2${two?" rlt-two ts-of":""}${RLT_RO?" rlt-ro":""}${lft?" rlt-cl":""}${rltCro(c)?" rlt-cro":""}" ${c.own?"":` style="--ulr-uw:${rlUw(c)}ch;--ulr-lvw:${rlLvw(c)}ch"`}><colgroup><col class="ulr-c1"><col class="ulr-cu">${two?'<col class="rlt-cown">':""}<col class="ulr-cv">${lft?'<col class="rlt-cleft">':""}<col class="ulr-cg"><col class="ulr-cp"><col class="rlt-crn">${rltCro(c)?'<col class="rlt-cac">':""}</colgroup>
+  <thead><tr class="th-one"><th>Resource</th><th class="ulr-r">Used</th>${two?`<th class="ulr-r ulr-lh">${asClient?"Your plan":cnxpO(c).lapsed?"Their plan ended":"Their plan"/* vB P2 two-source : decisions 2 and 5 */}</th>`:""}<th class="ulr-r ulr-lh">${two?(asClient?`<span class="rlt-hn"${AGENCY.name.length>16?` title="${cnxEsc(AGENCY.name)}"`:""}>${cnxEsc(AGENCY.name)}</span>`:"Your limits"/* vB P2 two-source : decision 2 */):"Limit"/* vB P2 fix8-overflow : G2-84 */}</th>${lft?'<th class="ulr-r rlt-lh">Left</th>':""}<th class="ulr-p ulr-gh" colspan="2">Usage</th><th class="rlt-rnh">Renewal</th>${rltCro(c)?`<th class="rlt-ach"${rltAsk(c)?' aria-label="Actions"':""}></th>`:""}</tr></thead><tbody>${rows}</tbody></table>${c.own||RLT_RO||cpl?"":`<div class="e164-dock e173-dock" data-rldock>${rlDockHTML2(c)}</div>`}</div>`}   /* vE E173 */
 /* the consequence line: 263's wording, plus where more capacity lives when the plan is short */
 function rlFxLine(D,k,id){if(RL&&RL.nb&&RL.nb[k]) return `<span class="ul3-mk">${NUM_ERR}</span>`;   /* vE E075 fix 5 */
  const e=ul3EdFx(D,k,id);
@@ -7072,10 +7078,10 @@ const rlOnly=k=>Math.max(0,ul3Free(RLI.D,k)+ul3Ch(RLI.D).filter(x=>x.k===k&&x.v>
 function rlUw(c){return Math.max(3,...RKA.filter(k=>RES[k].rows[c.id]&&!isUnl(k)).map(k=>f(cnxpTot(k,c).used).length))}/* vB P2 fix-s11 */
 function rlLvw(c){return Math.max(1,...RKA.filter(k=>RES[k].rows[c.id]&&!isUnl(k)).map(k=>{const t=f(cnxpOnClient(c)?(cnxpTot(k,c)||{cap:0}).cap:rlDv(k,c.id)); return t.length-(t.split(",").length-1)/2}))}/* vB P2 fix21-source : width of the client plan's amounts */
 /* the Limit cell: ulrLimHTML's markup, for one workspace's resource */
-function rlLimHTML(k,c){const r=RES[k].rows[c.id], key=k+"|"+c.id, v=rlDv(k,c.id), ch=v!==r.cap, bad=rlBad(k,c.id), was=ch?`<span class="ulr-was">was ${f(r.cap)}</span>`:"";
- if(!rlCan(c)||!rlEd(k)) return `<span class="ulr-lb ulr-ro"><span class="ulr-vv"><span class="ulr-lv">${f(v)}</span></span>${ULR_PEN0}</span>`;
+function rlLimHTML(k,c,of){const r=RES[k].rows[c.id], key=k+"|"+c.id, v=rlDv(k,c.id), vt=of&&v>0?`${f(r.used)} of ${f(v)}`:f(v)/* vB P2 two-source : direction F, used of the limit */, ch=v!==r.cap, bad=rlBad(k,c.id), was=ch?`<span class="ulr-was">was ${f(r.cap)}</span>`:"";
+ if(!rlCan(c)||!rlEd(k)) return `<span class="ulr-lb ulr-ro"><span class="ulr-vv"><span class="ulr-lv">${vt}</span></span>${ULR_PEN0}</span>`;
  if((RLI&&RLI.ce===key)||bad) return `<input type="text" inputmode="numeric" autocomplete="off" class="ul-in ulr-in" data-rli="${key}" value="${RLI&&RLI.nb[key]?ncEscH(RLI.nb[key].raw):f(v)}" aria-label="${c.name} ${RES[k].label} limit" aria-invalid="${!!bad}"${bad?' aria-describedby="ulrWhy"':""}>`;
- return `<button type="button" class="ulr-lb${ch?" is-ch":""}" data-rlce="${key}" aria-label="${RES[k].label} limit ${f(v)}${ch?", was "+f(r.cap):""}. Change"><span class="ulr-vv">${was}<span class="ulr-lv">${f(v)}</span></span>${ULR_PEN}</button>`}
+ return `<button type="button" class="ulr-lb${ch?" is-ch":""}" data-rlce="${key}" aria-label="${RES[k].label} limit ${f(v)}${ch?", was "+f(r.cap):""}. Change"><span class="ulr-vv">${was}<span class="ulr-lv">${vt}</span></span>${ULR_PEN}</button>`}
 /* the draft row: e101DraftHTML's markup and rules, on this workspace's limits */
 function rlWhere(ch,c){const ks=[...new Set(ch.map(x=>x.k))]; if(ks.length>1) return `${ul3N(ch.length,"change")} across ${ks.length} resources.`;
  const k=ks[0], x=ch[0], r=RES[k].rows[c.id], d=Math.max(x.v,r.used)-Math.max(x.was,r.used);
@@ -7107,22 +7113,22 @@ function rlApply(){if(!RLI) return; const id=RLI.id, ch=ul3Ch(RLI.D); if(!ch.len
  RLI=null; render(); const b=document.querySelector(`[data-rlce="${ch[0].k}|${id}"]`); if(b) b.focus({preventScroll:true})}
 /* typing repaints the row's bar, Usage (%), the Limit cell and the draft row, not the page, so the caret stays */
 function rlPaintI(){const P=document.querySelector(".rlt-sheet"); if(!P||!RLI) return; const c=byId[RLI.id]; if(!c) return;
- RKA.forEach(k=>{if(!rlEd(k)||!RES[k].rows[c.id]) return; const row=P.querySelector(`#rlim-${k}`); if(!row) return; const r=RES[k].rows[c.id], v=rlDv(k,c.id), lv=ulrLv(c,r.used,v), pc=ulPct(r.used,v), w=v>0?Math.min(100,r.used/v*100):lv===2?100:0, L=ulrLast(k,r,v), key=k+"|"+c.id;
-  row.querySelector("td.ulr-gc").innerHTML=`<span class="ulr-bar" role="img" aria-label="${lv===2?"Used up":pc+"% used"}" data-ulrlv="${lv}"><span style="width:${+w.toFixed(1)}%;background:${c.disabled?UL3_GREY:useCol(r.used,v)}"></span></span>`;
+ RKA.forEach(k=>{if(!rlEd(k)||!RES[k].rows[c.id]) return; const row=P.querySelector(`#rlim-${k}`); if(!row) return; const r=RES[k].rows[c.id], v=rlDv(k,c.id), So=cnxpStack(c)&&!cnxpO(c).lapsed?cnxpSrcOf(c)[k]:null/* vB P2 two-source : the bar and percent count both sources while a limit is typed */, eu=r.used+(So?So.used:0), ec=v+(So?So.cap:0), lv=ulrLv(c,eu,ec), pc=ulPct(eu,ec), w=ec>0?Math.min(100,eu/ec*100):lv===2?100:0, L=ulrLast(k,{used:eu},ec), key=k+"|"+c.id;
+  row.querySelector("td.ulr-gc").innerHTML=So&&So.cap>0&&v>0?`<span class="ts-sb" role="img" aria-label="${pc}% used" data-ulrlv="${lv}">${[[So.used,So.cap],[r.used,v]].map(x=>`<span class="ts-seg" style="flex-grow:${x[1]}"><span style="width:${+Math.min(100,x[0]/x[1]*100).toFixed(1)}%;background:${c.disabled?UL3_GREY:useCol(eu,ec)}"></span></span>`).join("")}</span>`:`<span class="ulr-bar" role="img" aria-label="${lv===2?"Used up":pc+"% used"}" data-ulrlv="${lv}"><span style="width:${+w.toFixed(1)}%;background:${c.disabled?UL3_GREY:useCol(eu,ec)}"></span></span>`;
   row.querySelector("td.ulr-pc").innerHTML=`<span class="ulr-pace${L.x?" is-"+L.x:""}">${ulrPctT(L)}</span>`;
-  const l=row.querySelector("td.ulr-cl"), i=l.querySelector("[data-rli]"), bad=rlBad(k,c.id);
+  const l=row.querySelector("td.ulr-cl:not(.rlt-own)"), i=l.querySelector("[data-rli]"), bad=rlBad(k,c.id);/* vB P2 two-source : the agency cell */
   if(i){i.setAttribute("aria-invalid",String(!!bad)); if(bad) i.setAttribute("aria-describedby","ulrWhy"); else i.removeAttribute("aria-describedby");
-   if(!bad&&RLI.ce!==key&&document.activeElement!==i){RLI.busy=true; l.innerHTML=rlLimHTML(k,c); RLI.busy=false}}
-  else if(bad) l.innerHTML=rlLimHTML(k,c)});
+   if(!bad&&RLI.ce!==key&&document.activeElement!==i){RLI.busy=true; l.innerHTML=rlLimHTML(k,c,cnxpStack(c)); RLI.busy=false}}
+  else if(bad) l.innerHTML=rlLimHTML(k,c,cnxpStack(c))});
  const t=P.querySelector("table"); if(t) t.style.setProperty("--ulr-lvw",rlLvw(c)+"ch");
  const w=P.querySelector("[data-rlsumw]"); if(w) w.innerHTML=rlSumHTML();
  {const D=P.querySelector("[data-rldock]"); if(D){const h=rlDockHTML2(c); if(D.innerHTML!==h) D.innerHTML=h}}   /* vE E173 */
  const H=document.querySelector("[data-rlhacts]"); if(H){const t=rlHdrActs(c)||H.dataset.rest; if(H.innerHTML!==t) H.innerHTML=t}}   /* vE E142 F3: the tab row's slot follows the draft */
-function rlCeOpen(key){const [k,id]=key.split("|"), c=byId[id], l=document.querySelector(`#rlim-${k} td.ulr-cl`); if(!l||!c) return;
- if(!RLI||RLI.id!==id) RLI={id,D:{},nb:{},ce:null,ceWas:null}; RLI.ce=key; RLI.ceWas=rlDv(k,id); RLI.busy=true; l.innerHTML=rlLimHTML(k,c); RLI.busy=false;
+function rlCeOpen(key){const [k,id]=key.split("|"), c=byId[id], l=document.querySelector(`#rlim-${k} td.ulr-cl:not(.rlt-own)`/* vB P2 two-source : the agency cell, never their plan */); if(!l||!c) return;
+ if(!RLI||RLI.id!==id) RLI={id,D:{},nb:{},ce:null,ceWas:null}; RLI.ce=key; RLI.ceWas=rlDv(k,id); RLI.busy=true; l.innerHTML=rlLimHTML(k,c,cnxpStack(c)); RLI.busy=false;
  const i=l.querySelector("[data-rli]"); if(i){i.focus(); i.select()}}
-function rlCeEnd(key,fb){if(!RLI) return; if(RLI.ce===key) RLI.ce=null; const [k,id]=key.split("|"), c=byId[id], l=document.querySelector(`#rlim-${k} td.ulr-cl`); if(!l||!c) return;
- RLI.busy=true; l.innerHTML=rlLimHTML(k,c); RLI.busy=false; if(fb){const n=l.querySelector("button,input"); if(n) n.focus({preventScroll:true})}}
+function rlCeEnd(key,fb){if(!RLI) return; if(RLI.ce===key) RLI.ce=null; const [k,id]=key.split("|"), c=byId[id], l=document.querySelector(`#rlim-${k} td.ulr-cl:not(.rlt-own)`/* vB P2 two-source : the agency cell, never their plan */); if(!l||!c) return;
+ RLI.busy=true; l.innerHTML=rlLimHTML(k,c,cnxpStack(c)); RLI.busy=false; if(fb){const n=l.querySelector("button,input"); if(n) n.focus({preventScroll:true})}}
 document.addEventListener("click",e=>{if(view.name!=="record") return; const t=e.target.closest("[data-rlce],[data-rlapply],[data-rldiscard]"); if(!t||t.disabled) return; const d=t.dataset;
  if(d.rlce){e.stopPropagation(); rlCeOpen(d.rlce); return}
  if(d.rldiscard!=null){e.stopPropagation(); const id=RLI&&RLI.id, k=RLI&&Object.keys(RLI.D)[0]; RLI=null; render(); const b=k&&document.querySelector(`[data-rlce="${k}"]`); if(b) b.focus({preventScroll:true}); return}
@@ -9678,6 +9684,7 @@ function ulrBoughtTag(k,c){const n=(c.bought||{})[k]; if(!n||isUnl(k)) return ""
  return `<span class="ulr-pace is-q rlt-using">${plan?cnxpTheirs(c)+" ":"Workspace bought "}${n===Infinity?UNL_TXT:f(n)}</span>`}
 function ulrPaceHTML(k,c){const r=RES[k].rows[c.id], v=isUnl(k)?0:ulDv(k,c.id), s=(t,x,a)=>`<span class="ulr-pace${x?" is-"+x:""}"${a?` aria-label="${a}"`:""}>${t}</span>`;
  if(!isUnl(k)&&cnxpSpill(k,c)) return s(cnxpNoPlan(c)?"On the free plan":cnxpO(c).lapsed?cnxpTheirs(c)+" ended":cnxpSpillTxt(c),"q");/* vB P2 fix21-source : says whose plan it is, in the grey text style */
+ {const S=cnxpStack(c)&&!isUnl(k)?cnxpSrcOf(c)[k]:null; if(S&&!cnxpO(c).lapsed&&r.cap>0&&!r.used&&S.used>0&&S.used<S.cap) return s(cnxpSpillTxt(c),"q")}/* vB P2 two-source : state a, nothing drawn from your limit yet and their plan has room (spec UB-1): the words take the percent's place */
  if(isUnl(k)) return s("&ndash;","q");   /* vE E142 F18: Unlimited reads the dash, as the record's Limits tab */
  /* vE E148: no Take back; a disabled row reads its percentage like any row */
  const L=ulrLast(k,r,isUnl(k)?null:v); return s(ulrPctT(L),L.x,L.a)+ulrLasts(k,c,v)/* vB P2 r7-agency */+ulrBoughtTag(k,c)}   /* vE E145: the red bar says it; no chip */
@@ -14366,7 +14373,7 @@ function wqPage(){return wqbPage()}   /* vB P2 wq-board: the page is the task bo
 /* ═══ vB P2 wq-board: the Work queue as a task board (design of record: 19-work-queue/directions-r5/k.html). ═══
    Tasks are computed from wqItems(), the same source and rules as before; nothing here decides what needs a person.
    Assignment and Done today are prototype state only (in memory, reset on reload). Filters reset on every visit; the tab is remembered. */
-const WQB_AREAS=[["seq","Sequences","No sequence tasks"],["mail","Email accounts","No email account tasks"],["warm","Warm-up","No warm-up tasks"],["lim","Limits and credits","No limit or credit tasks"],["bill","Billing","No billing tasks"],["ask","Client asks","No client asks"]];
+const WQB_AREAS=[["seq","Sequences","No sequence tasks"],["mail","Email accounts","No email account tasks"],["warm","Warm-up","No warm-up tasks"],["lim","Limits and credits","No limit or credit tasks"],["bill","Billing","No billing tasks"],["ask","Workspace asks","No workspace asks"]];
 const WQB_COLS=["Now","This week","Waiting on you"], WQB_CAP={open:8,done:4};
 const WQB_IC={mail:["Email account",'<rect x="3" y="5" width="18" height="14" rx="2"/><path d="m3.5 7.5 8.5 6 8.5-6"/>'],seq:["Sequence",'<path d="M20.5 3.5 3.5 10l6.5 3 3 6.5 7.5-16z"/><path d="m10 13 10.5-9.5"/>'],warm:["Warm-up",'<path d="M12 3c.5 3.5 5 5.5 5 10.5a5 5 0 0 1-10 0c0-2 .8-3.3 2-4.5.2 1.8 1 2.8 2 3 .2-3-.6-6 1-9z"/>'],lim:["Limits",'<path d="M4.5 17a8.5 8.5 0 1 1 15 0"/><path d="m12 14 4-5"/><circle cx="12" cy="14" r="1.2"/>'],bill:["Billing",'<rect x="3" y="5.5" width="18" height="13" rx="2"/><path d="M3 10h18M7 14.5h3"/>'],ask:["Ask",'<path d="M20 11.5a8 8 0 0 1-11.6 7.1L4 20l1.3-4.2A8 8 0 1 1 20 11.5z"/><path d="M9.5 11.5h5M12 9v5"/>'],done:'<circle cx="12" cy="12" r="8.5"/><path d="m8.5 12.2 2.5 2.5 4.5-5"/>'};
 const WQB_RN={sends:"emails",lead_finder:"Lead Finder",verification:"Email Verification",ai:"AI",dialer:"Dialer",radar:"Inbox Radar"};
@@ -14468,13 +14475,13 @@ function wqbInner(){const W=wqbState(), n=o=>wqbOpen(o).filter(t=>!t.asked).leng
   sug='<ul class="f-sug" role="listbox" id="wqbSug">'+(ms.length?ms.map((c,i)=>{const k=n({client:c.id,area:""}); return '<li role="option"'+(i===0?' class="is-on" aria-selected="true"':"")+'><button type="button" data-wc="'+cnxEsc(c.id)+'">'+(stopped.has(c.id)?"<i></i>":"")+cnxEsc(c.name)+(k?"<span>"+k+"</span>":"")+"</button></li>"}).join(""):'<li><p>No client called “'+cnxEsc(W.q)+"”</p></li>")+"</ul>"}
  const qv=W.client?wqbName(W.client):W.q;
  const tabs='<div class="t-tabs" id="wqbTabs" role="tablist" aria-label="Show">'+tab("all","All",nAll)+tab("mine","Mine",nMine)+"</div>";   /* vB P2 needs-you-default: search moves to the filter row, first (Hitesh 11 Dec) */
- const search='<div class="f-search'+(W.client?" is-set":"")+'" role="search">'+wqbSvg(WQB_MAG,"")+'<input id="wqbQ" type="text" autocomplete="off" spellcheck="false" placeholder="Search client" aria-label="Search client" role="combobox" aria-expanded="'+!!sug+'" aria-controls="wqbSug" value="'+cnxEsc(qv)+'"'+(W.client?" readonly":"")+">"
+ const search='<div class="f-search'+(W.client?" is-set":"")+'" role="search">'+wqbSvg(WQB_MAG,"")+'<input id="wqbQ" type="text" autocomplete="off" spellcheck="false" placeholder="Search workspaces" aria-label="Search workspaces" role="combobox" aria-expanded="'+!!sug+'" aria-controls="wqbSug" value="'+cnxEsc(qv)+'"'+(W.client?" readonly":"")+">"
   +(W.client||W.q?'<button type="button" class="f-x" data-wclq aria-label="Clear client">'+wqbSvg(WQB_X,"")+"</button>":"")+sug+"</div>";
  const areas='<ul class="f-areas" id="wqbAreas" aria-label="Area">'+WQB_AREAS.map(a=>{const c=n({area:a[0]}), on=W.area===a[0];
   return '<li><button type="button" class="f-area'+(c?"":" is-zero")+'" data-wa="'+a[0]+'" aria-pressed="'+on+'"'+(on?' aria-label="'+a[1]+', picked. Clear"':"")+">"+wqbSvg(WQB_IC[a[0]][1],"")+a[1]+(on?wqbSvg(WQB_X,"f-clr"):c?"<b>"+c+"</b>":"")+"</button></li>"}).join("")+"</ul>";
  const ts=wqbOpen(), dn=W.done.filter(t=>wqbMatch(t)), lm=W.limbo.filter(t=>wqbMatch(t)), filtered=W.tab==="mine"||W.area||W.client; let board;
  if(!ts.length&&!dn.length&&!lm.length){const fine=W.client&&!W.area&&W.tab!=="mine"&&!stopped.has(W.client);
-  board='<div id="wqbBoard" class="card wq-card t-quiet">'+WQB_QUIET+(filtered?"<h2>"+cnxEsc(wqbEmptyTitle())+"</h2>"+(fine?"<p>"+cnxEsc(wqbName(W.client))+" is sending.</p>":"")+'<button type="button" class="shd-button shd-button--tertiary" data-wclear>Clear filters</button>':"<h2>Nothing to do</h2><p>All "+clients.length+" clients are sending.</p>")+"</div>"}
+  board='<div id="wqbBoard" class="card wq-card t-quiet">'+WQB_QUIET+(filtered?"<h2>"+cnxEsc(wqbEmptyTitle())+"</h2>"+(fine?"<p>"+cnxEsc(wqbName(W.client))+" is sending.</p>":"")+'<button type="button" class="shd-button shd-button--tertiary" data-wclear>Clear filters</button>':"<h2>Nothing to do</h2><p>All "+clients.length+" workspaces are sending.</p>")+"</div>"}
  else board='<div id="wqbBoard" class="k-board">'+WQB_COLS.map((c,i)=>wqbCol(c,ts.filter(t=>t.s===i),"c"+i,false,i,lm.filter(t=>t.s===i))).join("")+wqbCol("Done today",dn,"done",true)+"</div>";
  return tabs+'<div class="wrap wq-wrap"><div class="f-row">'+search+areas+'</div>'+board+"</div>"+'<div id="wqbLayer">'+wqbLayer()+"</div>"}
 function wqbTask(id){const W=WQB; return W.tasks.concat(W.done,W.limbo).find(t=>t.id===id)}
@@ -14487,7 +14494,7 @@ function wqbLayer(){const W=WQB, t=W.open&&wqbTask(W.open); if(!t) return ""; co
  return '<div class="wb-scrim" data-wclose></div><aside class="wb-pan" role="dialog" aria-modal="true" aria-labelledby="wbT" tabindex="-1">'
   +'<div class="wb-hd"><span class="t-tile">'+wqbSvg(WQB_IC[t.k][1])+'</span><h2 class="wb-nm" id="wbT">'+cnxEsc(t.t)+'</h2><button type="button" class="t-x" data-wclose aria-label="Close">'+wqbSvg(WQB_X,"")+"</button></div>"
   +'<div class="wb-bd"><dl class="t-facts">'
-  +row(t.c.length>1?"Clients":"Client",t.c.map(chip).join("")+(t.c.length===1&&t.c[0].id&&stopped.has(t.c[0].id)&&!done?"Stopped sending":""))
+  +row(t.c.length>1?"Workspaces":"Workspace",t.c.map(chip).join("")+(t.c.length===1&&t.c[0].id&&stopped.has(t.c[0].id)&&!done?"Stopped sending":""))
   +(done?row("Fixed",'<span class="t-due">'+cnxEsc(t.due)+"</span>"):t.when?row(t.s===1?"Due":"Since",(t.when.date&&t.when.date!==t.when.chip?t.when.date:"")+'<span class="t-due">'+cnxEsc(t.when.chip)+"</span>"):"")
   +row("Asked on",t.askedOn?cnxEsc(t.askedOn):"")+row("Cause",f.cause?cnxEsc(f.cause):"")+row("Affected",(f.affected||[]).map(a=>'<span class="t-fact-ic">'+wqbSvg(WQB_IC[a[0]][1],"")+cnxEsc(a[1])+"</span>").join(""))
   +(done?"":row("Assignee",'<span class="t-selw"><button type="button" class="t-sel" data-wasp="'+cnxEsc(t.id)+'" aria-haspopup="menu">'+(p?'<span class="t-av" aria-hidden="true">'+wqbInit2(p)+"</span>"+cnxEsc(PEOPLE[p].name):"Assign")+wqbSvg(WQB_CHEV,"")+"</button>"+mn+"</span>"))
@@ -16478,7 +16485,7 @@ function vClientSide(){
  /* change 328: the bar's path starts at the workspace (plain text for its users), so the name
     band goes. Usage keeps its two actions, right-aligned in a row with no name. */
  return `
- <div class="wrap hdr-top">${rb?`<div style="margin:0 -24px">${rb}</div>`:""}${graceNote(c)}${wsModBody(c,cView)}</div>`;   /* vE E169: the agency's page, filtered by the role */
+ <div class="wrap hdr-top">${rb?`<div style="margin:0 -24px">${rb}</div>`:""}${cView==="usage"&&cnxpProdEnded(c)?"":graceNote(c)/* vB P2 plan-ended-prod : production shows no banner on the ended plan's page */}${wsModBody(c,cView)}</div>`;   /* vE E169: the agency's page, filtered by the role */
 }
 /* phase 1: every client is created and owned by the agency, so this is a
    statement of fact, not a control. Nothing here about links, IDs or requests. */
@@ -18715,6 +18722,12 @@ function cnxpUseClient(c,sure,own){if(!c||c.own||cnxpOnClient(c)||!canI("limits"
 document.addEventListener("click",e=>{const t=e.target.closest&&e.target.closest("[data-cnxsrc]"); if(!t||t.disabled) return; e.preventDefault(); e.stopPropagation(); const [v,id]=t.dataset.cnxsrc.split("|"), c=byId[id]; if(!c) return;
  if(v==="pool"&&cnxpPend(c)) cnxpPendStop(c);/* vB P2 dec11-billing : C8 */ else if(v==="pool"&&cnxpOnClient(c)) cnxpUsePool(c); else if(v==="client"&&!cnxpOnClient(c)&&!cnxpPend(c)) cnxpUseClient(c)},true);
 /* a review state's switch: Your plan with the agency's start limits already set (no editor, no toast) */
+/* vB P2 two-source (14 Dec 2026, 10-billing/two-source-usage): the review states. a = their plan has room (the default); b = their plan used up, 2,000 drawn from the
+   agency's limit; c = both used up; ended = their plan has ended, 2,000 drawn. Emails only: every other resource keeps state a's numbers. */
+function cnxpTwoState(c,st){if(!c||!st) return; const r=RES.sends.rows[c.id], S=cnxpSrcOf(c).sends;
+ if(st==="b"||st==="c"||st==="ended"){r.used=st==="c"?r.cap:2000; syncRes("sends",r)}
+ if(st==="b"||st==="c") S.used=S.cap;
+ if(st==="ended"&&!c.cnOwn.lapsed) cnxpLapse(c,"ended")}
 function cnxpSeedPool(c){if(!c||!c.cnOwn) return c; const O=c.cnOwn; O.pool=true; delete c.limPending;
  RK.forEach(k=>{const r=RES[k].rows[c.id]; if(!r||(k==="active_prospects"&&isUnl(k))) return; const S=cnxpSrcOf(c)[k], dr=(CNXP_DRAWN[cnxpDom(c)]||{})[k], cap=Math.max(0,Math.min(CNXP_START[k]||0,Math.max(0,rawFree(k)+r.cap)));
   r.cap=cap; r.used=Math.min(dr!=null?dr:S?Math.max(0,((O.used||{})[k]||0)-S.cap):0,Math.floor(cap*.8))/* vB P2 dec11-billing : C2, only what is drawn once its own plan is used */; syncRes(k,r)});
@@ -18747,7 +18760,7 @@ const cnxpSpillTxt=c=>cnxpTheirs(c)+" in use";   /* vB P2 fix2-s11 */   /* vB P2
 /* one Renewal cell for two sources: one date when they agree or only one source has a limit, both when they differ (own plan first, the agency named) */
 function cnxpRen(k,c,agRen){const r=RES[k].rows[c.id], o=cnxpSrcOf(c)[k]; if(!o) return agRen; const a=r&&r.cap>0?agRen:null, p=o.cap>0?o.ren:null;
  /* vB P2 fix2-s11: each date names its source with the column headers' words; the same date for both reads bare */
- const dt=x=>/^\d/.test(x), ow=asClient?"Your plan":"Their plan"/* vB P2 dec11-billing : C7 */, ag=asClient?cnxEsc(AGENCY.name):"Your plan"/* vB P2 dec11-billing : C2, the column headers' words on our side too */, lc=x=>dt(x)?x:x.charAt(0).toLowerCase()+x.slice(1);
+ const dt=x=>/^\d/.test(x), ow=asClient?"Your plan":"Their plan"/* vB P2 dec11-billing : C7 */, ag=asClient?cnxEsc(AGENCY.name):"Your limits"/* vB P2 two-source : decision 2 *//* vB P2 dec11-billing : C2, the column headers' words on our side too */, lc=x=>dt(x)?x:x.charAt(0).toLowerCase()+x.slice(1);
  if(a&&p&&a!==p) return `<span class="rlt-rn2">${ow} ${lc(p)}</span><span class="rlt-rn2">${ag} ${lc(a)}</span>`;
  if(a&&p) return p;
  return p?(dt(p)?`${ow} ${p}`:p):a?(dt(a)?`${ag} ${a}`:a):"&ndash;"}
@@ -18794,6 +18807,23 @@ function cnxpLapseBar(c,mb){if(cnxpNoPlan(c)) return cnxpFreeBar(c,mb); const L=
  const act=!canI("limits")?"":asked?`<span class="grace-who">You asked ${cnxEsc(cnxpWho(c))} ${CNXP.ren[c.id]===TODAY_D?"today":"on "+CNXP.ren[c.id]}</span>`:`<button type="button" class="shd-button shd-button--primary shd-button--sm grace-go" data-cnxpren="${c.id}">${cnxpAskBtn(c)}</button>`;
  return `<div class="msg grace grace-bar grace-red cnxp-bar" style="margin-bottom:${mb==null?20:mb}px" role="status">${warnI}<span class="grace-t"><strong>${cnxpWhyS(c)} ${wqOn(L.on)}, ${cnxpSendTxt(c)}</strong></span>${act}${canI("limits")?`<button type="button" class="shd-button shd-button--secondary shd-button--sm grace-go" data-dngo="pool|${c.id}">${cnxpUseLab(c)}</button>`:""}</div>`}
 /* graceNote for a client-paid workspace: its own plan, never the agency's payment (C10). The client renews (production's renew: the checkout) */
+/* vB P2 plan-ended-prod : Hitesh, 14 Dec: the client's Usage & billing page when its own plan has ended is production only, no change.
+   Production (saleshandy-webui eab2deebb2a): an ended plan is the Free plan. subscription-details.tsx renders PlanDetails (plan-details.tsx:
+   "Plan Details", the plan name, Upgrade Plan; the free-plan sentence messages.pro_to_free_plan_message; the red "Expired on d MMM, yyyy" chip;
+   no Manage Billing, no bill summary) and AccountPlanUsage (account-plan-usage.tsx:229-269, 462-504, 588-628: a free account shows "-" for the
+   quota date and for each used count, an empty bar, no Remaining line, no Refresh), then Total Lead Finder Credits. No banner on the page
+   (header-banner.tsx:316-322 would say "Your plan has expired." but returns nothing for an agency's client, :124-131). A failed payment is not an ended plan: it keeps the Workspaces state. */
+const cnxpProdEnded=c=>!!(c&&asClient&&!c.own&&cnxpEnded(c)&&cnxpO(c).lapsed.why!=="failed"&&cnxpBillMe(c));
+function cnxpProdEndedHTML(c){const L=cnxpO(c).lapsed, ex=bsxD(cnxFy(L.on)).replace(/^0/,""); const U=k=>`<div class="bsx-use"><div class="bsx-use-h"><span class="bsx-use-l">${k}</span><span class="bsx-use-d">-</span></div><div class="bsx-pb" role="img" aria-label="0% used"><span style="width:0%"></span></div></div>`;
+ const lf=RES.lead_finder&&RES.lead_finder.rows[c.id], left=lf?Math.max(0,lf.cap-lf.used):0;
+ return `<div class="bsx-eoc"><div class="bsx-ec"><div class="bsx-pd"><div class="bsx-info"><div><span class="bsx-k">Plan Details</span><h3 class="bsx-pn">Platform Free</h3></div>
+  <div class="bsx-actw"><div class="bsx-act"><button type="button" class="shd-button shd-button--primary" data-cnxprenew="${c.id}">Upgrade Plan</button></div></div></div>
+  <p class="bsx-free">Your subscription has ended and you are on a free plan. To continue, please upgrade your plan.</p>
+  <div class="bsx-exp"><span>Expired on ${ex}</span></div></div></div>
+  <div class="bsx-ap"><div class="bsx-info"><div class="bsx-col"><span class="bsx-st">Account Plan Usage</span><span class="bsx-rs">-</span></div></div><div class="bsx-uses">${U("Monthly Emails sent")}${U("Active Prospects")}</div></div>
+  <div class="bsx-lf"><div class="bsx-info bsx-info--0"><span class="bsx-lft">Total Lead Finder Credits</span>
+  <div class="bsx-tools"><button type="button" class="bsx-tool" data-flash="Not in this prototype">${BSX_IC.rf}<span>Refresh</span></button>${bsxDl("lf")}<button type="button" class="bsx-tool" data-flash="Not in this prototype" title="By purchasing credits, you can reveal both emails and phone numbers of leads">${BSX_IC.plus}<span>Add More Credits</span></button></div></div>
+  <span class="bsx-lfn">${f(left)}</span><div class="bsx-bk" role="img" aria-label="Plan credits ${f(left)}"><span style="width:${left>0?100:0}%"></span></div></div></div>`}
 function cnxpNote(c){if(cnxpNoPlan(c)) return cnxpFreeBar(c,16); if(!c.cnOwn) return ""; const L=c.cnOwn.lapsed; if(!L||c.cnOwn.pool) return ""; if(!asClient) return cnxpLapseBar(c,16);
  const adm=cnxpBillMe(c);/* vB P2 dec11-billing : C4 */
  return `<div class="msg grace grace-bar grace-red cnxp-bar" style="margin-bottom:16px" role="status">${warnI}<span class="grace-t"><strong>Your ${L.why==="failed"?`payment failed ${wqOn(L.on)}`:`plan ended ${wqOn(L.on)}`}, so sending is paused.</strong></span>${adm?`<button type="button" class="shd-button shd-button--primary shd-button--sm grace-go" data-cnxprenew="${c.id}">${L.why==="failed"?"Update Card"/* vB P2 fix12-g2 : G2-82 */:"Renew Plan"}</button>`:`<span class="grace-who">Your Workspace Owner can ${L.why==="failed"?"update the card":"renew it"}.</span>`}</div>`}
@@ -19021,7 +19051,7 @@ function cnxpWire(){if(cnxpSweep()){setTimeout(render,0); return}
 /* ── the Demo panel's client billing group (vB P2 no-paid-by: the Paid by group is gone; plan, credits and the 14-day credit ask stay) ── */
 /* vB P2 fix2-s06 : code-done 1. The credit-ask and plan-ends demos start from a workspace whose own AI Credits are used up and whose agency limit is drawn to its end; a workspace just connected by code or approval starts with nothing used up, so Work queue and Usage & limits agree */
 function cnxpStory(c){const O=c.cnOwn; if(!O||O.storied) return c; O.storied=1; const S=cnxpSrcOf(c); if(S.ai) S.ai.used=S.ai.cap; const r=RES.ai.rows[c.id]; if(r){r.used=r.cap; syncRes("ai",r)} return c}
-function cnxpHL(){let c=cnxOwnList().find(x=>/harbourview/.test(x.email)); if(c) return cnxpStory(c); c=cnxMake(cnxSend("owner@harbourview.legal")); CNX.notes.shift(); return cnxpStory(c)}
+function cnxpHL(ns){let c=cnxOwnList().find(x=>/harbourview/.test(x.email)); if(c) return ns?c:cnxpStory(c); c=cnxMake(cnxSend("owner@harbourview.legal")); CNX.notes.shift(); return ns?c:cnxpStory(c)}/* vB P2 two-source : ns = the two-source review states keep AI Credits at 45 used, as the agency side shows */
 function cnxpDemo(a){const nw=byId.nw, ca=nw&&cnxCAs(nw)[0];
  if(a==="plan-ends"){const c=cnxpHL(); if(!c.cnOwn.lapsed){cnxpLapse(c,"ended")} cnxLandAgency(null,null); view={name:"queue"}; render(); /* vB P2 wq-d1d5: was the bell */ return true}
  if(a==="hl-admin"){cnxLandBill(cnxpHL(),false); return true}
@@ -19036,7 +19066,7 @@ const cnxpDemoHTML=()=>[["plan-ends","Their plan ends"],["hl-admin","Harbourview
    locked-asked, locked-client, upgrade-client, credits, credits-ask, credits-client, credits-client-ask,
    credits-client-bell, credits-buy, pastdue-paid (vB P2 no-paid-by: the paidby-* and client-ask states are gone) ── */
 const CNXP_HL=/^(lapsed|locked|upgrade-client|credits|pastdue-paid|plan-pool-client|plan-pool-bell)/;/* vB P2 dec11-billing */
-function cnxpSeed(s){const nw=byId.nw, ca=nw&&cnxCAs(nw)[0], hl=CNXP_HL.test(s)?cnxpHL():null;
+function cnxpSeed(s){const nw=byId.nw, ca=nw&&cnxCAs(nw)[0], hl=CNXP_HL.test(s)?cnxpHL(/^plan-pool/.test(s)):null;
  if(hl&&/^lapsed/.test(s)) cnxpLapse(hl,s==="lapsed-failed"?"failed":"ended");
  if(s==="lapsed-asked") CNXP.ren[hl.id]=TODAY_D;
  if(s==="locked-asked") CNXP.up[hl.id+"|sub"]=TODAY_D;
@@ -19048,7 +19078,8 @@ function cnxpSeed(s){const nw=byId.nw, ca=nw&&cnxCAs(nw)[0], hl=CNXP_HL.test(s)?
  if(s==="credits-client-bell"){CNXP.asks.length=0; const ag=cnxEsc(AGENCY.name);
   CNX.cnotes.unshift({ws:hl.id,html:`Your ask for 300 Dialer Credits ended with no answer.`,when:"Mon"},{ws:hl.id,html:`<b>${ag}</b> declined your ask for 500 AI Credits.`,when:"Yesterday"},{ws:hl.id,html:`<b>${ag}</b> raised your Lead Finder Credits limit by 200.`,when:"Just now"}); const lfr=RES.lead_finder.rows[hl.id]; if(lfr){lfr.cap+=200; syncRes("lead_finder",lfr)}}/* vB P2 fix-s11 */
  /* vB P2 dec11-billing : C2, the client's side of Your plan on top of its own; C3, a workspace we built with its Workspace Owner */
- if(hl&&/^plan-pool-(client|bell)$/.test(s)){cnxpSeedPool(hl); cnxpSrcNote(hl,`<b>${cnxEsc(AGENCY.name)}</b> now adds its limits on top of your plan.`)}
+ if(hl&&/^plan-pool-(client|bell)(-[bc])?$/.test(s)){cnxpSeedPool(hl); cnxpTwoState(hl,s.replace(/^plan-pool-(client|bell)-?/,"")); cnxpSrcNote(hl,`<b>${cnxEsc(AGENCY.name)}</b> now adds its limits on top of your plan.`)}
+
  if(s==="owner-named"||s==="owner-email"||s==="owner-checkout"||s==="owner-queue"||s==="owner-limits") cnxpOwnSeed(byId.al,"marcus@alloyco.com");
  if(s==="owner-invited") cnxpOwnSeed(byId.cp,"dana@cascade.partners");
  if(s==="owner-bought"||s==="owner-back"||s==="owner-bought-admin"||s==="owner-bought-client") cnxpOwnSeed(byId.al,"marcus@alloyco.com",1);
@@ -19076,7 +19107,7 @@ function cnxpBoot(s,ag){const hl=cnxOwnList().find(x=>/harbourview/.test(x.email
  if(hl&&s==="locked-client"){cli(hl); cView="sequences"; openSeq=hl.id+"|"+((hl.sequences||[])[0]||{}).name; seqTab="steps"; later(()=>{modal={kind:"cnxplock",client:hl.id,ft:"sub"}}); return true}
  if(s==="plan-new"&&byId.cp){const c=byId.cp; c.wsOwn={from:"create",pool:false,since:TODAY_D}; delete c.limPending; delete c.limZero; RK.forEach(k=>{const r=RES[k].rows[c.id]; if(r&&!(k==="active_prospects"&&isUnl(k))){r.cap=0; r.used=0; syncRes(k,r)}}); rec(c.id,"limits"); return true}/* vB P2 fix23-budget : Cascade Partners, never sent, on the free plan */
  /* vB P2 dec11-billing */
- if(hl&&/^plan-pool-(client|bell)$/.test(s)){cli(hl); if(s==="plan-pool-bell") bell(); return true}
+ if(hl&&/^plan-pool-(client|bell)(-[bc])?$/.test(s)){cli(hl); if(s==="plan-pool-bell") bell(); return true}
  if((s==="owner-pick"||s==="owner-invite")&&byId.al){rec("al","limits"); later(()=>{modal={kind:"cnxpsrc",client:"al",pick:s==="owner-invite"?"+":"",val:s==="owner-invite"?"dana@alloyco.com":""}}); return true}
  if(s==="owner-named"&&byId.al){rec("al","overview"); return true}
  if(s==="owner-limits"&&byId.al){rec("al","limits"); return true}
@@ -19087,7 +19118,9 @@ function cnxpBoot(s,ag){const hl=cnxOwnList().find(x=>/harbourview/.test(x.email
  if(s==="owner-checkout"&&byId.al){setTimeout(()=>cnxpOwnLand(byId.al,true),0); return true}
  if((s==="owner-bought"||s==="owner-back")&&byId.al){rec("al","limits"); return true}
  if(hl&&s==="plan-own"){rec(hl.id,"limits"); return true}   /* vB P2 fix21-source : Client's plan, the default */
- if(hl&&s==="plan-pool"){cnxpSeedPool(hl); rec(hl.id,"limits"); return true}   /* vB P2 fix21-source : Your plan, the agency's limits set */
+ if(hl&&s==="plan-pool"){cnxpSeedPool(hl); rec(hl.id,"limits"); return true}
+ if(hl&&/^plan-pool-(b|c|ended)$/.test(s)){cnxpSeedPool(hl); cnxpTwoState(hl,s.replace(/^plan-pool-/,"")); rec(hl.id,"limits"); return true}/* vB P2 two-source : the Limits tab, states b, c and f */
+ if(hl&&/^plan-pool(-(b|c|ended))?-ul$/.test(s)){cnxpSeedPool(hl); cnxpTwoState(hl,s.replace(/^plan-pool-?/,"").replace(/-?ul$/,"")); ag(); UL.focusK="sends"; UL.drill=true; view={name:"limits"}; return true}/* vB P2 two-source : Usage & limits, Monthly Emails sent, same states */   /* vB P2 fix21-source : Your plan, the agency's limits set */
  if(hl&&/^credits/.test(s)){rec(hl.id,"limits");
   return true}/* vB P2 fix-s11 */
  return false}   /* vB P2 no-paid-by: the paidby-* and client-ask boots are gone */
@@ -19208,7 +19241,15 @@ function cnxeRemove(c){const i=CLIENTS.indexOf(c); if(i<0) return; const own=c.c
 const cnxeBack=`<button class="invite-back" data-cnxeback><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" width="14" height="14" aria-hidden="true"><path d="m15 18-6-6 6-6"/></svg>Back to prototype</button>`;
 const cnxeBackIn=cnxeBack.replace('class="invite-back"','class="invite-back is-in"');   /* vB P2 agency-access */
 var CNXE_TT="";   /* vB P2 fix2-s05 : the card in view names itself in the browser tab */
-const cnxeCard=(inner,cls,tt)=>(CNXE_TT=tt||"Approve access",`<div class="invite-wrap cnx-apw"><div class="invite-card cnx-ap${cls?" "+cls:""}"><div class="invite-brand">${logoSVG("cnxeLogoG")}<span>Saleshandy</span></div>${inner}</div></div>${cnxeBack}`);
+/* vB P2 approval-c : direction C. Logo above the card, who is asking as a pair of initials, a centred heading, grey lines under it, full-width buttons. Every state page takes the same shell */
+const CNXC_SV=d=>`<svg class="cnxc-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${d}"/></svg>`;
+const CNXC_CHECK=CNXC_SV("M5 12.5l4.5 4.5L19 7.5"), CNXC_CROSS=CNXC_SV("M6.5 6.5l11 11M17.5 6.5l-11 11"), CNXC_ARROW=CNXC_SV("M5 12h14M13 6l6 6-6 6");
+const cnxcIni=n=>String(n||"").split(/\s+/).filter(w=>/[A-Za-z0-9]/.test(w)).slice(0,2).map(w=>w.replace(/[^A-Za-z0-9]/g,"").charAt(0).toUpperCase()).join("");
+const cnxcNb=(t,em)=>`<span class="nb${em?" em":""}">${t}</span>`;
+function cnxcPair(kind,an){const co=`<span class="cnxc-av cnxc-co" aria-hidden="true">${cnxEsc(AGENCY.initials)}</span>`; if(kind!=="ask"&&kind!=="ok") return `<div class="cnxc-pair">${co}</div>`;
+ return `<div class="cnxc-pair" role="img" aria-label="${cnxEsc(AGENCY.name)} ${kind==="ok"?"works in":"asks"} ${cnxEsc(an)}">${co}<span class="cnxc-lk">${kind==="ok"?CNXC_CHECK:CNXC_ARROW}</span><span class="cnxc-av" aria-hidden="true">${cnxEsc(cnxcIni(an))}</span></div>`}
+const cnxcWrap=(pair,inner,back,cls)=>`<div class="invite-wrap cnx-apw cnxc"><div class="cnxc-brand">${logoSVG("cnxeLogoG")}<span>Saleshandy</span></div><div class="invite-card cnx-ap cnxc-card${cls?" "+cls:""}">${pair}${inner}</div></div>${back}`;
+const cnxeCard=(inner,cls,tt,pair)=>(CNXE_TT=tt||"Approve access",cnxcWrap(pair||cnxcPair("solo"),inner,cnxeBack,cls));
 /* vB P2 fix-s05 : B5, B9, C9 and the approval page's facts. Sent by names who asked and when it ends (approve 3); the page and Agency access say the same words about what the agency can do (approve 4) */
 const CNX_CAN="Send emails, run sequences, see prospects and replies, use the API";   /* vB P2 fix2-s06 : one line (code n3) */
 function cnxeSent(A,r){const L=[["Sent by",`${cnxEsc(r.byEmail||ME().email)} on ${r.sent}`]];   /* vB P2 fix2-s05 : approve 1, approve-extra 1 */
@@ -19235,17 +19276,17 @@ function cnxeGate(){const ag=cnxEsc(AGENCY.name);
  const A=cnxAcct(r.email), owner=String(A.owner||r.email).toLowerCase(), who=view.who===undefined?owner:view.who;
  if(who===null) return view.up?cnxeSignUpHTML(r):cnxeSignInHTML(r);   /* B1: production's sign-in page (vB P2 fix-s05 : signedout 1 to 8), Sign up! leads to production's sign-up */
  const inAcct=who===owner||(A.users||[]).some(u=>u[0].toLowerCase()===who)||cnxeDom(who)===cnxeDom(owner);
- if(!inAcct) return cnxeCard(`<h1 class="cnx-h">${ag}'s request is for ${cnxEsc(cnxWho(r))}</h1><p class="cnx-done">You're signed in as ${cnxEsc(who)}.</p>
+ if(!inAcct) return cnxeCard(`<h1 class="cnx-h">${cnxcNb(ag+"'s")} request is for ${cnxcNb(cnxEsc(cnxWho(r)),1)}</h1><p class="cnx-done">You're signed in as ${cnxcNb(cnxEsc(who),1)}.</p>
   <div class="cnx-btns"><button class="shd-button shd-button--primary" data-cnxeswitch>Switch account</button></div>`,"","Switch account");   /* B2 */
- if(who!==owner) return cnxeCard(`<h1 class="cnx-h">${ag} wants to work in ${cnxEsc(A.name)}</h1><p class="cnx-done">Only the Account Owner, ${cnxEsc(owner)}, can answer this request.</p>
-  <div class="cnx-btns"><button type="button" class="shd-button shd-button--primary" data-cnxopen>Open Saleshandy</button></div>`,"","Access request") /* vB P2 review2-client */;   /* B3: vB P2 fix-s05 : not a dead end (not-owner 1, 2) */
- if(view.done==="again") return cnxeCard(`<h1 class="cnx-h">You asked ${ag} for a new request</h1><p class="cnx-done">If they send a new one, it comes by email.</p>
+ if(who!==owner) return cnxeCard(`<h1 class="cnx-h">${cnxcNb(ag)} wants to work in ${cnxcNb(cnxEsc(A.name))}</h1><p class="cnx-done">Only the Account Owner, ${cnxcNb(cnxEsc(owner),1)}, can answer this request.</p>
+  <div class="cnx-btns"><button type="button" class="shd-button shd-button--primary" data-cnxopen>Open Saleshandy</button></div>`,"","Access request",cnxcPair("ask",A.name)/* vB P2 approval-c */) /* vB P2 review2-client */;   /* B3: vB P2 fix-s05 : not a dead end (not-owner 1, 2) */
+ if(view.done==="again") return cnxeCard(`<h1 class="cnx-h">You asked ${cnxcNb(ag)} for a new request</h1><p class="cnx-done">If they send a new one, it comes by email.</p>
   <div class="cnx-btns"><button type="button" class="shd-button shd-button--primary" data-cnxopen>Open Saleshandy</button></div>`,"","Asked for a new request");/* vB P2 fix3-L2 : E005 */   /* vB P2 fix2-s05 : client-declined 2, ended 1: a way on, as row 22 gave the other cards */
  if(CNX.reqs.indexOf(r)>-1) return null;
  const OPEN=pri=>`<button type="button" class="shd-button shd-button--${pri?"primary":"tertiary"}" data-cnxopen>Open Saleshandy</button>`;
- if(r.ok) return cnxeCard(`<h1 class="cnx-h">${ag} already has access</h1>${r.via?"":`<p class="cnx-done">You approved it on ${r.ok}.</p>`}<p class="cnx-done">Remove them any time in Settings › Account access.</p>
-  <div class="cnx-btns">${OPEN(true)}</div>`,"","Access approved");   /* B4, approved; vB P2 fix-s05 : the same next step as right after approving (ended-approved 1) */
- if(r.end){const e=r.end, ex=e.why==="expired", H=e.why==="cancelled"?`${ag} cancelled this request on ${e.when}`:ex?`${ag}'s request expired on ${e.when}`:`You declined ${ag}'s request on ${e.when}`,
+ if(r.ok) return cnxeCard(`<h1 class="cnx-h">${cnxcNb(ag)} already has access</h1>${r.via?"":`<p class="cnx-done">You approved it on ${r.ok}.</p>`}<p class="cnx-done">Remove them any time in Settings › Account access.</p>
+  <div class="cnx-btns">${OPEN(true)}</div>`,"","Access approved",cnxcPair("ok",A.name)/* vB P2 approval-c */);   /* B4, approved; vB P2 fix-s05 : the same next step as right after approving (ended-approved 1) */
+ if(r.end){const e=r.end, ex=e.why==="expired", H=e.why==="cancelled"?`${cnxcNb(ag)} cancelled this request on ${cnxcNb(e.when)}`:ex?`${cnxcNb(ag+"'s")} request expired on ${cnxcNb(e.when)}`:`You declined ${cnxcNb(ag+"'s")} request on ${cnxcNb(e.when)}`,
    ASK=`<button type="button" class="shd-button shd-button--${ex?"primary":"tertiary"}" data-cnxeagain>Ask for a new request</button>`;
   return cnxeCard(`<h1 class="cnx-h">${H}</h1>
    <div class="cnx-btns">${ex?OPEN(false)+ASK:ASK+OPEN(true)}</div>`,"","Request "+e.why)}   /* B4; vB P2 fix-s05 : the heading carries the cause, every ended page has a way out (ended, ended-cancelled, ended-declined) */
@@ -19283,14 +19324,15 @@ function cnxeSettings(body,o){o=o||{};   /* vB P2 roles-twins-2 item 6: o.cur, o
   '<button type="button" aria-current="'+(x[0]===(o.cur||"agency"))+'"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">'+CNXE_IC[x[0]]+'</svg><span class="e166b-l">'+x[1]+'</span>'+(x[0]==="mcp"?'<span class="bsnav-new">NEW</span>':"")+'</button>').join("")).join("")+'</nav>';
  if(o.raw) return `<div class="e166b-set cnxe-ps">${nav}<div class="e166b-main">${body}</div></div>`;
  return `<div class="e166b-set cnxe-ps">${nav}<div class="e166b-main"><div class="e166b-h"><h2 class="e166b-t">Account access</h2></div><div class="cnxe-agbody">${body}</div></div></div>`}   /* vB P2 fix2-s06 : no prototype button inside the page (code 4) */
-function cnxeAgencyBody(dom,noEnd){const A=CNX_KNOWN[dom], W=A.with||[];   /* vB P2 roles-twins item 4: the company by name, its people with Remove, End [company]'s access */
+function cnxeAgencyBody(dom,noEnd){const A=CNX_KNOWN[dom], W=A.with||[];   /* vB P2 roles-twins item 4: the company by name, its people with Remove, End access */
  if(!W.length) return `<p class="cnxe-none">No company has access to this account.</p>`;
+ /* vB P2 approval-c : Account access direction 1, one panel per company: who and since when, what it can and can't do, then its people */
  const grp=W.map((x,i)=>{const c=x.me&&byId[x.me], P=c?wsPeopleOf(c).team.filter(t=>!t.invited):[], nm=cnxEsc(x.name),
-   head=`<div class="cnxe-agr" role="listitem"><span class="avatar av-tint" style="--c:${x.colour||"#475569"};width:32px;height:32px;font-size:13px">${cnxEsc(x.initials)}</span><span class="cnxe-agn"><b>${nm}</b><span class="cs">Since ${x.since}</span></span>${noEnd?"":`<button type="button" class="shd-button shd-button--tertiary" data-cnxerm="${i}">End ${nm}\u2019s access</button>`}</div>`,
-   ppl=P.map(t=>`<div class="cnxe-agr cnxe-agp" role="listitem"><span class="cnxe-agn"><b>${cnxEsc(t.name)}</b></span>${''/* vB P2 roles-twins: no role line; the client would read our Account Owner as theirs */}<button type="button" class="shd-button shd-button--tertiary" data-cnxerp="${i}|${cnxEsc(t.key)}">Remove</button></div>`).join("");
-   const kv=cnxKv(CNXE_FACTS(x.name)).replace('class="cnx-kv"','class="cnx-kv cnx-apkv"');
-   return `<div class="cnxe-agg">${head}${ppl}</div>${kv}`}).join("");
- return `<div class="cnxe-ag" role="list" aria-label="Companies with access">${grp}</div>`}
+   head=`<div class="cnxc-head"><span class="cnxc-av cnxc-co cnxc-av40" style="--c:${x.colour||"#475569"}" aria-hidden="true">${cnxEsc(x.initials)}</span><div><h3>${nm}</h3><p class="cnxc-since">Since ${x.since}</p></div>${noEnd?"":`<button type="button" class="shd-button shd-button--tertiary" data-cnxerm="${i}" aria-label="End access for ${nm}">End access</button>`}</div>`,
+   acc=CNXE_FACTS(x.name).map(([k,v],j)=>`<div${j?' class="no"':""}>${j?CNXC_CROSS:CNXC_CHECK}<dt>${k}</dt><dd>${v}</dd></div>`).join(""),
+   ppl=P.map(t=>`<li class="cnxc-prow"><span class="cnxc-av cnxc-av32" aria-hidden="true">${cnxEsc(cnxcIni(t.name))}</span><span class="cnxc-pname">${cnxEsc(t.name)}</span>${''/* vB P2 roles-twins: no role line; the client would read our Account Owner as theirs */}<button type="button" class="shd-button shd-button--tertiary" data-cnxerp="${i}|${cnxEsc(t.key)}" aria-label="Remove ${cnxEsc(t.name)}">Remove</button></li>`).join("");
+   return `<section class="cnxc-panel" role="listitem" aria-label="${nm}">${head}<div class="cnxc-fx"><dl class="cnxc-acc">${acc}</dl></div>${P.length?`<div class="cnxc-band">People</div><ul class="cnxc-plist">${ppl}</ul>`:""}</section>`}).join("");
+ return `<div class="cnxe-ag cnxc-ag" role="list" aria-label="Companies with access">${grp}</div>`}
 /* vB P2 r7-client2: rows 20, 31. A connected account's Owner works in the Client Admin shell, so the page is an item of that shell's Settings
    (after Schedules, the Owner only). An account no agency works in keeps production's own shell and Settings (cnxeSettings). */
 function cnxeAgencyHTML(){return cnxeSettings(cnxeAgencyBody(view.dom))}
@@ -19663,17 +19705,20 @@ function cnxPlanWire(L){
 function cnxPageHTML(){const h=cnxPageHTML0(); tabTitle(); return h}   /* vB P2 fix2-s05 : the tab is named once the card is known */
 function cnxPageHTML0(){if(view.own) return cnxpOwnPageHTML();/* vB P2 dec11-billing : C3 */ if(view.dx) return dxPageHTML();   /* vB P2 disconnect-all : the new Owner's page */ CNXE_TT="Approve access"; {const g=cnxeGate(); if(g) return g}   /* vB P2 connect-edges: B1 to B4, A18, C7 */
  const r=view.req, A=cnxAcct(r.email), ag=cnxEsc(AGENCY.name), an=cnxEsc(A.name), d=view.done;/* vB P2 r5-client */   /* vB P2 no-paid-by: no pay-request page (W8) */
- const brand=`<div class="invite-brand">${logoSVG("cnxLogoG")}<span>Saleshandy</span></div>`;
- if(d){const wlOn=CNX.wl==="brand"&&!(A.with||[]).some(x=>!x.me), host=cnxEsc(ivxHost(true)), no=d==="no",
-    T=no?[`You declined ${ag}'s request`,"Nothing changed in your account."]:[`${ag} can now work in ${an}`,"Remove them any time in Settings › Account access."];   /* vB P2 fix-s05 : approved names the account it is about (client-approved 1) */
+ /* vB P2 approval-c : direction C, one shell for the request and the pages after it */
+ const OPENB='<div class="cnx-btns"><button type="button" class="shd-button shd-button--primary" data-cnxopen>Open Saleshandy</button></div>';
+ if(d){const wlOn=CNX.wl==="brand"&&!(A.with||[]).some(x=>!x.me), host=cnxEsc(ivxHost(true)), no=d==="no";/* vB P2 r5-client */
    CNXE_TT=no?"Request declined":"Access approved";
-   return `<div class="invite-wrap cnx-apw"><div class="invite-card cnx-ap">${brand}<h1 class="cnx-h">${T[0]}</h1>${!no&&wlOn?`<p class="cnx-done">From now on you sign in at ${host}.</p>`:""}<p class="cnx-done">${T[1]}</p><div class="cnx-btns"><button type="button" class="shd-button shd-button--primary" data-cnxopen>Open Saleshandy</button></div></div></div>${CNX_BACK}`/* vB P2 r7-client2 */}/* vB P2 fix3-L2 : E046 */   /* vB P2 fix-s05 : client-approved 2, client-declined 1 */
- const rows=cnxeSent(A,r).concat(CNXE_TEAMS()).concat(CNXE_FACTS()).concat([["Remove access","Any time in Settings › Account access"]])/* vB P2 roles-twins item 3 */.concat(cnxeFacts(A));   /* vB P2 connect-edges: B5, B9, C9; vB P2 fix-s05 */
- return `<div class="invite-wrap cnx-apw"><div class="invite-card cnx-ap">${brand}
-   <h1 class="cnx-h">${ag} wants to work in ${an}</h1>
-   <dl class="cnx-kv cnx-apkv">${rows.map(([k,v])=>`<dt>${k}</dt><dd>${v}</dd>`).join("")}</dl>
-   <div class="cnx-btns"><button class="shd-button shd-button--tertiary" data-cnxdecline>Decline</button><button class="shd-button shd-button--primary" data-cnxapprove>Approve access</button></div>
-  </div></div>${CNX_BACK}`}
+   return cnxcWrap(no?cnxcPair("solo"):cnxcPair("ok",A.name),`<h1 class="cnx-h">${no?`You declined ${cnxcNb(ag+"'s")} request`:`${cnxcNb(ag)} can now work in ${cnxcNb(an)}`}</h1>`+
+    (!no&&wlOn?`<p class="cnx-done">From now on you sign in at ${host}.</p>`:"")+`<p class="cnx-done">${no?"Nothing changed in your account.":"Remove them any time in Settings › Account access."}</p>`+OPENB,CNX_BACK)}/* vB P2 fix3-L2 : E046; vB P2 fix-s05 : client-approved 1, 2, client-declined 1 */
+ const S=cnxeSent(A,r), L2=S.some(x=>x[0]==="Sent to")?[S.slice(0,1),S.slice(1)]:[S];   /* Sent by, Sent to and Expires sit under the heading; Sent to only when it is true */
+ const meta=L2.map(L=>`<p class="cnx-done cnxc-meta">${L.map(([k,v])=>`<span class="seg">${k} ${v}</span>`).join(' <span class="sep" aria-hidden="true">·</span> ')}</p>`).join("");
+ const acc=CNXE_FACTS().map(([k,v],i)=>`<div${i?' class="no"':""}>${i?CNXC_CROSS:CNXC_CHECK}<dt>${k}</dt><dd>${v}</dd></div>`).join("");
+ const rows=CNXE_TEAMS().concat(cnxeFacts(A)).concat([["Remove access","Any time in Settings › Account access"]]);   /* vB P2 roles-twins item 3; Remove access is the last row; "[company]'s team" keeps its label */
+ return cnxcWrap(cnxcPair("ask",A.name),`<h1 class="cnx-h">${cnxcNb(ag)} wants to work in ${cnxcNb(an)}</h1>${meta}
+   <dl class="cnxc-acc">${acc}</dl>
+   <dl class="cnxc-rows">${rows.map(([k,v])=>`<dt>${k}</dt><dd>${v}</dd>`).join("")}</dl>
+   <div class="cnx-btns"><button class="shd-button shd-button--tertiary" data-cnxdecline>Decline</button><button class="shd-button shd-button--primary" data-cnxapprove>Approve access</button></div>`,CNX_BACK)}
 
 /* ── the record ── */
 /* W5: a client-paid workspace shows what it used, no limits or bars (the agency never sees the client's plan) */
@@ -19957,7 +20002,7 @@ const cnxHashPart=parts=>CNX_HS&&!parts.some(p=>/^connect=/.test(p||""))?["conne
     States: menu, switcher, request (modal), sent, approve, declined, expired, own, record, disconnect, limits, billing,
     client-start, notagency, pastdue. vB P2 no-paid-by: the paidby, client-sent, client-asked, client-pay and after states are gone */
 const CNX_HS=((decodeURIComponent(location.hash).match(/(?:^|[#&])connect=([\w-]+)/)||[])[1]||"").replace(/^plan-both$/,"plan-pool");/* vB P2 fix21-source : the old two-source link lands on Your plan */
-const CNX_OWN=["own","record","disconnect","limits","billing","plan-own","plan-pool"];/* vB P2 fix10-demo : the record state seed, no credits story */
+const CNX_OWN=["own","record","disconnect","limits","billing","plan-own","plan-pool","plan-pool-b","plan-pool-c","plan-pool-ended","plan-pool-ul","plan-pool-b-ul","plan-pool-c-ul","plan-pool-ended-ul"];/* vB P2 two-source *//* vB P2 fix10-demo : the record state seed, no credits story */
 function cnxSeed(){const s=CNX_HS; if(!s) return; const nw=byId.nw, ca=nw&&cnxCAs(nw)[0]; apSeed(s);   /* vB P2 apiset */ cnxpSeed(s);   /* vB P2 paidby-edges */ ptlSeed(s);   /* vB P2 portal */
  if(s==="sent"||s==="approve") cnxSend("owner@harbourview.legal");
  if(CNX_OWN.indexOf(s)>-1) cnxMake(cnxSend("owner@harbourview.legal")), CNX.notes.length=0;
@@ -23074,6 +23119,10 @@ input[type=text],input[type=email],input[type=password],input[type=number],selec
 .bsx-tools .ur-t{gap:8px;font-size:14px;line-height:20px;font-weight:500;color:#6b7280}   /* download-usage-report.scss trigger */
 .bsx-tools .ur-t:hover,.bsx-tools .ur-t[aria-expanded=true],.bsx-tools .ur-t[aria-expanded=true]:hover{color:#1d4ed8;text-decoration:none}
 .bsx-tools .ur-t svg{width:20px;height:20px}
+.bsx-use-d{font-size:12px;line-height:20px;font-weight:600;color:#1f2937}   /* vB P2 plan-ended-prod: a free account's "-" */
+.bsx-free{margin:15px 0;font-size:12px;line-height:20px;font-weight:500;color:#4b5563}   /* SPD:580 invoices-text, regular-1 */
+.bsx-exp{display:flex;align-items:center;justify-content:center;max-width:158px;background:#ffd6db;border-radius:4px}   /* SPD:584 expired-on-wrap */
+.bsx-exp span{font-size:12px;line-height:20px;font-weight:500;color:#b80b1f}
 .bsx-uses{display:flex;justify-content:space-between;gap:24px}
 .bsx-use{display:flex;flex-direction:column;width:47.6133%;min-width:0}   /* SPD:101-103 */
 .bsx-use.is-full{width:100%}
@@ -26490,6 +26539,8 @@ tr.cnx-pend>td{height:67px;box-sizing:border-box}   /* vB P2 fix-s04 : sent 1, o
 /* vB P2 usage-connected: the client's own plan sits under the limits; heading 16/24/600 like a panel title, 24px above, 12px below */
 .cnxp-own-h{margin:24px 0 12px;font-size:16px;line-height:24px;font-weight:600;color:#1F2937}
 /* vB P2 fix-s11: two sources (a column each, own plan first), the Client Admin's Usage & billing, the asks row */
+.ts-sb{display:flex;gap:2px;width:100%;min-width:64px}.ts-seg{flex:1 1 0;min-width:8px;height:6px;border-radius:30px;background:#E5E7EB;overflow:hidden}.ts-seg>span{display:block;height:100%}/* vB P2 two-source : the split bar, as the reference */
+@media (min-width:761px){.rlt-cl.ts-of col.rlt-cown{width:136px!important}.rlt-cl.ts-of col.ulr-cp{width:88px!important}}
 .rlt-sheet .ulr-t.ulr-tp.rlt-t2.rlt-two col.ulr-cv{width:176px}.rlt-sheet .ulr-t.ulr-tp.rlt-t2.rlt-two col.rlt-cown{width:136px}
 .rlt-sheet .ulr-t.ulr-tp.rlt-t2.rlt-two:not(.rlt-cl) col.ulr-cp{width:200px}
 .rlt-two td.rlt-rnc{white-space:nowrap}
@@ -28824,6 +28875,78 @@ div[style*="calc(100vh - 13.5rem)"]:has([data-utpvp]){height:auto!important;max-
 .wqb .t-chip{max-width:100%}.wqb .t-cn{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .wqb .f-search input,.wqb .f-search input:focus,.wqb .f-search input:focus-visible{outline:0;box-shadow:none;border:0;background:none;height:30px;padding:0;margin:0}
 /* vB P2 wq-board css end */
+/* vB P2 approval-c css : approval page direction C and Account access direction 1 (17-connect/approval-redesign/rec, access) */
+.invite-wrap.cnxc{flex-direction:column;align-items:center;justify-content:flex-start;padding:72px 24px 96px}
+.cnxc .cnxc-brand{display:flex;align-items:center;gap:9px;margin-bottom:24px}
+.cnxc .cnxc-brand svg{width:26px;height:26px;display:block}
+.cnxc .cnxc-brand span{font-size:16px;line-height:22px;font-weight:700;color:#111827}
+.cnxc .invite-card.cnx-ap{width:100%;max-width:560px;padding:40px;border-radius:8px;box-shadow:0 1.62px 3.239px rgba(0,0,0,.16);text-align:left}
+.cnxc .nb{white-space:nowrap}
+.cnxc .cnxc-ic{width:20px;height:20px;display:block;flex:none}
+.cnxc .cnxc-pair{display:flex;align-items:center;justify-content:center;gap:12px;margin-bottom:20px}
+.cnxc .cnxc-lk{color:#9CA3AF}
+.cnxc-av{width:32px;height:32px;border-radius:50%;display:flex;align-items:center;justify-content:center;flex:none;font-size:13px;line-height:20px;font-weight:600;color:#374151;background:#F3F4F6}
+.cnxc-av.cnxc-av32{width:32px;height:32px}
+.cnxc-av.cnxc-av40{width:40px;height:40px;font-size:14px}
+.cnxc .cnxc-av{width:48px;height:48px;font-size:16px;color:#374151;background:#F3F4F6;border:1px solid #E5E7EB}
+.cnxc-av.cnxc-co{--c:#1D4ED8;font-weight:500;color:color-mix(in srgb,var(--c) 90%,#000);background:color-mix(in srgb,var(--c) 12%,#fff);border:1px solid color-mix(in srgb,var(--c) 28%,#fff)}
+.cnxc .cnxc-av.cnxc-co{color:color-mix(in srgb,var(--c) 90%,#000);background:color-mix(in srgb,var(--c) 12%,#fff);border-color:color-mix(in srgb,var(--c) 28%,#fff)}
+.cnxc .cnx-h{font-size:24px;line-height:36px;font-weight:700;color:#1F2937;text-align:center;text-wrap:balance}
+.cnxc .cnx-done{margin:8px 0 0;font-size:14px;line-height:20px;font-weight:500;color:#6B7280;text-align:center;text-wrap:balance}
+.cnxc .cnx-done+.cnx-done{margin-top:4px}
+.cnxc .cnx-done .sep{margin:0 4px;color:#D1D5DB}
+.cnxc .cnx-done .seg{overflow-wrap:anywhere}
+.cnxc-acc{margin:0;display:grid;gap:16px}
+.cnxc-card>.cnxc-acc{margin-top:32px;gap:20px}
+.cnxc-acc>div{display:grid;grid-template-columns:20px 1fr;column-gap:12px}
+.cnxc-acc .cnxc-ic{color:#374151}
+.cnxc-acc .no .cnxc-ic{color:#9CA3AF}
+.cnxc-acc dt{margin:0;font-size:14px;line-height:20px;font-weight:600;color:#1F2937}
+.cnxc-acc dd{grid-column:2;margin:2px 0 0;color:#1F2937}
+.cnxc-card>.cnxc-acc dd{font-size:16px;line-height:24px}
+.cnxc-rows{margin:24px 0 0;padding-top:24px;border-top:1px solid #E5E7EB;display:grid;grid-template-columns:fit-content(200px) 1fr;column-gap:16px;row-gap:12px;font-size:14px;line-height:20px}
+.cnxc-rows dt{margin:0;min-width:132px;color:#6B7280}
+.cnxc-rows dd{margin:0;color:#1F2937;overflow-wrap:anywhere}
+.cnxc .cnx-btns{margin:32px 0 0;gap:12px;justify-content:stretch}
+.cnxc .cnx-btns .shd-button{flex:1;height:36px;padding:7px 16px}
+.cnxc .cnx-btns .shd-button--primary{border:1px solid #1D4ED8}
+.cnxc .cnx-btns .shd-button--primary:hover,.cnxc .cnx-btns .shd-button--primary:focus{border-color:#1E40AF}
+.cnxc .cnx-btns .shd-button--primary:active{border-color:#1E3A8A}
+.cnxc-card>.cnx-h+.cnx-btns,.cnxc-card>.cnx-done+.cnx-btns{margin-top:32px}
+@media (max-width:640px){
+ .invite-wrap.cnxc{padding:64px 20px 88px;align-items:center}   /* 64px, not the reference's 32px: the prototype's own Back button sits in the top-left corner */
+ .cnxc .invite-card.cnx-ap{padding:32px 24px}
+ .cnxc .cnx-h{font-size:20px;line-height:28px}
+ .cnxc .cnx-done .seg{display:block}
+ .cnxc .cnx-done .seg+.sep{display:none}
+ .cnxc .cnx-done .seg~.seg{margin-top:2px}
+ .cnxc-rows{grid-template-columns:1fr;row-gap:0}
+ .cnxc-rows dt{min-width:0}
+ .cnxc-rows dd{margin-top:2px}
+ .cnxc-rows dd+dt{margin-top:12px}
+ .cnxc .em{white-space:normal;overflow-wrap:anywhere}
+ .cnxc .cnx-btns{flex-direction:column-reverse;align-items:stretch;gap:12px}
+ .cnxc .cnx-btns .shd-button{width:auto;flex:none;min-height:44px}
+}
+/* Account access, one panel per company */
+.cnxe-agbody>.cnxc-ag,.cnxe-agbody>.cnxe-ag.cnxc-ag:first-child{margin-top:8px}
+.cnxc-ag{font-size:14px;line-height:20px}
+.cnxc-panel{width:100%;background:#fff;border-radius:8px;box-shadow:0 1.62px 3.239px rgba(0,0,0,.16);overflow:hidden}
+.cnxc-panel+.cnxc-panel{margin-top:16px}
+.cnxc-head{display:flex;align-items:center;gap:12px;padding:20px 24px}
+.cnxc-head h3{margin:0;font-size:16px;line-height:24px;font-weight:600;color:#1F2937}
+.cnxc-head .cnxc-since{margin:0;font-size:14px;line-height:20px;color:#6B7280}
+.cnxc-head .shd-button,.cnxc-prow .shd-button{margin-left:auto;flex:none}
+.cnxc-fx{padding:0 24px 24px 76px}
+.cnxc-band{height:40px;display:flex;align-items:center;padding:0 24px;background:#F9FAFB;border-top:1px solid #E5E7EB;border-bottom:1px solid #E5E7EB;font-size:12px;line-height:16px;font-weight:600;color:#4B5563}
+.cnxc-plist{list-style:none;margin:0;padding:0}
+.cnxc-prow{height:52px;display:flex;align-items:center;gap:12px;padding:0 24px}
+.cnxc-prow+.cnxc-prow{border-top:1px solid #E5E7EB}
+.cnxc-pname{font-size:14px;line-height:20px;font-weight:500;color:#1F2937}
+.cnxc-panel .cnxc-av{border:0}
+.cnxc-panel .cnxc-av.cnxc-co{border:1px solid color-mix(in srgb,var(--c) 28%,#fff)}
+.invite-wrap.cnxc{align-self:flex-start;min-height:100%;box-sizing:border-box}/* vB P2 approval-c : the wrapper grows with a tall card, so its bottom padding shows below the card */
+/* vB P2 approval-c css end */
 </style>
 </body>
 </html>
