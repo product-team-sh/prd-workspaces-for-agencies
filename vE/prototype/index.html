@@ -3883,6 +3883,78 @@ document.addEventListener("click",e=>{const b=e.target.closest&&e.target.closest
  let n=b.parentElement, i=null; while(n&&n!==document.body&&!i){i=n.querySelector('input[type="text"]'); n=n.parentElement}
  if(i){i.value=""; i.dispatchEvent(new Event("input",{bubbles:true})); i.focus()}},true);
 /* vE E144 F23: the one workspace order everywhere (Workspaces page, switchers, Invite, Users filter, Delete account): your own first, then A to Z, disabled last */
+/* ═══ vE E186 (16 Dec 2026, Hitesh: "Pin and recent first: workspace list and workspace switcher. Recent workspaces should be in
+   both by default, and a pin option in the table") ═══
+   One order for the switcher and the Workspaces page, per person and per account: Pinned (in the order pinned), Recent (the last
+   5 opened that are not pinned), then the rest A to Z with disabled last. Every workspace shows once. Your own workspace starts
+   pinned and can be unpinned like any other. The pickers elsewhere (Invite, filters) keep wsPickOrder.
+   Options, one file: e186=A order only, pin in Actions | B labelled groups always | C labels past 8, order only below |
+   D as C with a Last opened column | E (default) past 8: labelled groups; 8 or fewer: pinned, then A to Z, nothing reorders. */
+var E186=(function(){var m=/(?:^|[#&])e186=([A-Ea-e]|reset)(?:&|$)/.exec(decodeURIComponent(location.hash||"")), v=m?m[1]:"", K="e186.pins.v1", KV="e186.variant";
+ if(v==="reset"){try{localStorage.removeItem(K);sessionStorage.removeItem(KV)}catch(e){} v=""}
+ v=v.toUpperCase();
+ try{if(v) sessionStorage.setItem(KV,v); else v=sessionStorage.getItem(KV)||""}catch(e){}
+ if(!/^[A-E]$/.test(v)) v="A";   /* vE E186c: order only, no headings */
+ var p={}; try{p=JSON.parse(localStorage.getItem(K)||"{}")||{}}catch(e){p={}}
+ document.documentElement.classList.add("e186-"+v);
+ return {v:v,K:K,p:p,last:null,fa:null,g:{},first:{},lab:false}})();
+/* demo state: an Account Owner with three pinned and some history, an Account Admin with two, an Account Member on three workspaces */
+var E186_SEED={
+ "home|alex@meridiangrowth.com":{pins:["own","nw","vx"],recent:["own","al","nw","sf","bl","vx"],when:{own:"1 hour ago",al:"2 hours ago",nw:"Yesterday",sf:"Yesterday",bl:"3 days ago",vx:"Last week"}},
+ "home|priya@meridiangrowth.com":{pins:["own","al"],recent:["at","al","nw","own"],when:{at:"3 hours ago",al:"Yesterday",nw:"2 days ago",own:"Last week"}},
+ "home|lena@meridiangrowth.com":{pins:[],recent:["sf","at"],when:{sf:"2 hours ago",at:"Yesterday"}}};
+var E186_ON='<svg viewBox="0 0 20 20" fill="none" aria-hidden="true"><path fill="currentColor" stroke="currentColor" stroke-width=".25" d="M7.69069 4.14496C7.99356 3.898 8.37357 3.76522 8.76447 3.77L12.2448 3.77276L12.2455 3.77207C12.4816 3.77209 12.7154 3.82394 12.9298 3.9233C13.1441 4.02269 13.3343 4.16772 13.487 4.34798C13.6398 4.52837 13.7516 4.74022 13.8143 4.96808C13.877 5.19587 13.8899 5.43463 13.8509 5.66759L13.8503 5.66966C13.7767 6.0587 13.5663 6.40917 13.2578 6.65713C12.9519 6.90277 12.5692 7.03172 12.1771 7.02242C12.1698 7.03057 12.1654 7.04107 12.1654 7.05211L12.166 7.0528V8.17561C12.1661 8.23987 12.1829 8.30323 12.2144 8.35929C12.2301 8.38723 12.2496 8.41305 12.2717 8.43594L12.347 8.49602L12.3504 8.49809L12.7896 8.78811L12.9567 8.89169C13.3413 9.14231 13.6844 9.45222 13.9732 9.8101C14.2144 10.0973 14.3668 10.4482 14.413 10.8204C14.4593 11.1933 14.3974 11.5717 14.2328 11.9093H14.2314C14.1269 12.1274 13.9866 12.3265 13.815 12.497L13.813 12.499C13.2913 12.9913 12.5954 13.2566 11.8781 13.2365L11.8774 13.2358L11.1068 13.222L11.1095 17.7782C11.1096 17.9439 11.0444 18.1029 10.9272 18.2201C10.8398 18.3075 10.7281 18.3673 10.6068 18.3914C10.4858 18.4153 10.3604 18.4026 10.2464 18.3555C10.1323 18.3082 10.034 18.2281 9.96531 18.1255C9.89666 18.0228 9.85982 17.9017 9.85966 17.7782L9.85828 13.2027L8.71613 13.182L8.71544 13.1813C8.31148 13.1805 7.91606 13.0652 7.57537 12.8478C7.23395 12.6298 6.96184 12.3186 6.79092 11.9514C6.61936 11.5994 6.55116 11.2059 6.5955 10.8169C6.63994 10.4272 6.79515 10.0585 7.04228 9.75417C7.37861 9.3389 7.78747 8.9877 8.24864 8.71768L8.61048 8.50361C8.66641 8.47047 8.71294 8.42267 8.74514 8.3662C8.77726 8.30977 8.79413 8.24543 8.79416 8.18044L8.79278 7.05073C8.79275 7.04316 8.79051 7.03477 8.78519 7.02932C8.77972 7.02385 8.77215 7.02107 8.76447 7.02104L8.7113 7.02035C8.475 7.02028 8.24139 6.9686 8.02698 6.86912C7.81263 6.76964 7.62241 6.62482 7.46972 6.44444C7.317 6.26402 7.20509 6.05222 7.14241 5.82434C7.07979 5.59656 7.0682 5.35775 7.10719 5.12483V5.12207C7.18094 4.73791 7.38762 4.39213 7.69069 4.14496Z"/></svg>';
+var E186_OFF='<svg viewBox="0 0 16 16" fill="none" aria-hidden="true"><path fill="currentColor" stroke="currentColor" stroke-width=".25" d="M10.1641 1.88379C10.5529 1.92332 10.9155 2.09814 11.1885 2.37793L13.6475 4.84082H13.6484C13.8154 5.00785 13.9441 5.20982 14.0254 5.43164C14.1067 5.65346 14.1386 5.89052 14.1191 6.12598C14.0996 6.36155 14.0289 6.59042 13.9121 6.7959C13.7954 7.0013 13.6356 7.17921 13.4434 7.31641L13.4414 7.31738C13.1143 7.54044 12.7177 7.63953 12.3242 7.59668C11.9342 7.55411 11.5724 7.37467 11.3018 7.09082C11.2908 7.09142 11.2803 7.09575 11.2725 7.10352V7.10449L10.4785 7.89844C10.4331 7.94393 10.4002 8.00058 10.3828 8.0625C10.3742 8.09337 10.3697 8.12543 10.3691 8.15723L10.3799 8.25293L10.3809 8.25684L10.4863 8.77246L10.5312 8.96387C10.626 9.41303 10.6494 9.87476 10.6006 10.332C10.5681 10.7057 10.4277 11.0616 10.1973 11.3574C9.9663 11.6538 9.65492 11.8776 9.2998 12L9.29883 11.999C9.07069 12.0794 8.83072 12.1209 8.58887 12.1201H8.58594C7.869 12.0994 7.18931 11.7948 6.69629 11.2734V11.2725L6.16113 10.7178L2.94141 13.9414C2.82426 14.0587 2.66572 14.1249 2.5 14.125C2.37638 14.125 2.2551 14.0883 2.15234 14.0195C2.04983 13.9509 1.97012 13.8532 1.92285 13.7393C1.87563 13.6251 1.86274 13.4991 1.88672 13.3779C1.91079 13.2568 1.97041 13.1451 2.05762 13.0576L5.29199 9.82129L4.49902 8.99902V8.99805C4.21395 8.71183 4.01589 8.35068 3.92871 7.95605C3.8414 7.56052 3.86902 7.14808 4.00781 6.76758C4.13546 6.3973 4.36545 6.07086 4.67188 5.82715C4.97883 5.58304 5.34929 5.43207 5.73926 5.3916C6.27072 5.33578 6.80816 5.37655 7.3252 5.51172L7.73242 5.61621C7.7954 5.63232 7.8621 5.63143 7.9248 5.61426C7.98742 5.59707 8.04484 5.56351 8.09082 5.51758L8.88867 4.71777C8.894 4.7124 8.89835 4.70488 8.89844 4.69727C8.89844 4.68953 8.89505 4.68221 8.88965 4.67676L8.85254 4.63867C8.6855 4.47154 8.55685 4.26981 8.47559 4.04785C8.39436 3.82594 8.36226 3.58904 8.38184 3.35352C8.40143 3.11795 8.47206 2.88905 8.58887 2.68359C8.70566 2.47825 8.86632 2.3012 9.05859 2.16406L9.06055 2.16211C9.38433 1.94262 9.77499 1.84426 10.1641 1.88379ZM10.0537 3.12793C9.95948 3.11471 9.8629 3.13375 9.78125 3.18262C9.73839 3.21355 9.70326 3.25398 9.67676 3.2998C9.64928 3.34735 9.63175 3.40035 9.62695 3.45508C9.62219 3.50967 9.62973 3.56472 9.64844 3.61621C9.66723 3.66782 9.69749 3.71513 9.73633 3.75391L9.77441 3.79199C10.0136 4.03211 10.1474 4.35729 10.1475 4.69629C10.1475 5.03527 10.0135 5.36045 9.77441 5.60059V5.60156L8.97461 6.40234H8.97363C8.77411 6.60107 8.52636 6.7448 8.25488 6.81934C7.98332 6.89385 7.69681 6.89628 7.42383 6.82715L7.0127 6.72266H7.01172C6.74782 6.65331 6.47596 6.6182 6.20312 6.61816C6.14752 6.61817 6.09165 6.61919 6.03613 6.62207L5.86914 6.63477C5.71468 6.65018 5.56746 6.71046 5.44629 6.80762C5.3252 6.90475 5.23528 7.03512 5.18652 7.18262L5.18457 7.18652C5.12596 7.34609 5.11478 7.51952 5.15137 7.68555C5.17881 7.80978 5.23195 7.92634 5.30762 8.02734L5.3916 8.12305L5.39258 8.125L7.59277 10.4023L7.59863 10.4082C7.7541 10.5922 7.95797 10.7291 8.1875 10.8018C8.41643 10.8741 8.6613 10.879 8.89355 10.8184C9.02101 10.7733 9.13308 10.6931 9.21582 10.5859C9.29989 10.477 9.35013 10.3453 9.36035 10.208L9.36133 10.2041C9.40083 9.82207 9.37052 9.43602 9.27344 9.06445L9.27246 9.05762L9.16309 8.53027V8.53125C9.1007 8.26248 9.10795 7.98213 9.18359 7.7168C9.25937 7.4513 9.40171 7.20903 9.59668 7.01367L10.3896 6.21875L10.3906 6.21777C10.6367 5.97698 10.9674 5.84141 11.3115 5.83984C11.476 5.84013 11.6396 5.87418 11.791 5.93848C11.9044 5.9867 12.0097 6.05161 12.1035 6.13086L12.1934 6.21484L12.1963 6.21777C12.2614 6.28989 12.3502 6.33653 12.4463 6.35059C12.5401 6.36424 12.6351 6.34487 12.7168 6.29687C12.761 6.26567 12.799 6.22656 12.8262 6.17969C12.8536 6.13227 12.8702 6.07898 12.875 6.02441C12.8798 5.96969 12.8723 5.91391 12.8535 5.8623C12.8348 5.81093 12.8052 5.76424 12.7666 5.72559L10.3047 3.26074L10.3008 3.25781C10.2356 3.18749 10.1486 3.14132 10.0537 3.12793Z"/></svg>';
+function e186Acct(){return E186.fa||(E105X?E105X.a:"home")}
+function e186Who(){var w=""; try{w=(E105X&&E105X.email)||(asClient&&ACTING_EMAIL)||ME().email}catch(e){} return String(w||"?").toLowerCase()}
+function e186St(a){var k=(a||e186Acct())+"|"+e186Who(), st=E186.p[k];
+ if(!st){var sd=E186_SEED[k]; st=E186.p[k]=sd?{pins:sd.pins.slice(),recent:sd.recent.slice(),when:Object.assign({},sd.when)}:{pins:[OWN_ID],recent:[],when:{}}}
+ if(!st.when) st.when={}; return st}
+function e186Save(){try{localStorage.setItem(E186.K,JSON.stringify(E186.p))}catch(e){}}
+function e186Is(c,a){return e186St(a).pins.indexOf(c.id)>-1}
+/* L: the workspaces this person reaches (already searched or filtered); n: how many they reach in all */
+function e186Groups(L,n,a){var st=e186St(a), by={}; L.forEach(function(c){by[c.id]=c});
+ var P=st.pins.filter(function(id){return by[id]}).map(function(id){return by[id]});
+ var useR=E186.v!=="E"||n>WS_PICK_MAX, cap=E186.v==="D"?99:5;
+ var R=useR?st.recent.filter(function(id){return by[id]&&st.pins.indexOf(id)<0}).slice(0,cap).map(function(id){return by[id]}):[];
+ var O=L.filter(function(c){return P.indexOf(c)<0&&R.indexOf(c)<0}).sort(function(x,y){var t=function(c){return c.disabled||c.deletedOn?1:0};
+  return t(x)-t(y)||String(x.name).localeCompare(String(y.name),undefined,{sensitivity:"base"})});
+ return {P:P,R:R,O:O}}
+function e186LabOn(n){return E186.v==="B"||(E186.v!=="A"&&n>WS_PICK_MAX)}
+/* the switcher's rows in order; with headings when lab is true */
+function e186Order(L,n,lab,a){var G=e186Groups(L,n,a), first={};
+ if(lab&&(G.P.length||G.R.length)){if(G.P[0]) first[G.P[0].id]="Pinned"; if(G.R[0]) first[G.R[0].id]="Recent"; if(G.O[0]) first[G.O[0].id]="Other workspaces"}
+ E186.first=first; E186.lab=lab&&(G.P.length||G.R.length)>0; return G.P.concat(G.R,G.O)}
+function e186Head(c){var l=E186.first[c.id]; return l?'<div class="pop-h e186-h" role="presentation">'+l+'</div>':""}
+function e186Pin(c,a){var on=e186Is(c,a), nm=String(c.name).replace(/&/g,"&amp;").replace(/"/g,"&quot;").replace(/</g,"&lt;");
+ return '<span class="e186-p u-tip" role="button" data-e186pin="'+(a||e186Acct())+'|'+c.id+'" data-uwtip="'+(on?"Unpin":"Pin to top")+'" aria-pressed="'+on+'" aria-label="'+(on?"Unpin "+nm:"Pin "+nm+" to top")+'">'+(on?E186_ON:E186_OFF)+'</span>'}
+/* the Workspaces page: the pin beside the name (in Actions for option A) */
+function e186TPin(c,acts){if(c.deletedOn||acts) return "";   /* vE E186b: one place for every option, the leading column */
+
+ var on=e186Is(c,"home"), nm=String(c.name).replace(/&/g,"&amp;").replace(/"/g,"&quot;").replace(/</g,"&lt;");
+ return '<button type="button" class="'+(acts?"wsact-ic e186-ap":"e186-tp")+' u-tip" data-e186pin="home|'+c.id+'" data-uwtip="'+(on?"Unpin":"Pin to top")+'" aria-pressed="'+on+'" aria-label="'+(on?"Unpin "+nm:"Pin "+nm+" to top")+'">'+(on?E186_ON:E186_OFF)+'</button>'}
+/* the table's rows: pinned stay on top under a column sort, in the order pinned; the rest follow the sort */
+function e186Tbl(L,n){var live=L.filter(function(c){return !c.deletedOn}), del=L.filter(function(c){return c.deletedOn}), G=e186Groups(live,n,"home"), g={};
+ G.P.forEach(function(c){g[c.id]="Pinned"}); G.R.forEach(function(c){g[c.id]="Recent"}); G.O.concat(del).forEach(function(c){g[c.id]="Other workspaces"});
+ var sorted=!!HSORT.ws; E186.g=g; E186.tlab=!sorted&&(E186.v==="B"||E186.v==="E")&&e186LabOn(n)&&(G.P.length||G.R.length)>0;
+ E186.tdiv=E186.v==="D"&&G.P.length?G.P[G.P.length-1].id:null;
+ return sorted?G.P.concat(hsApply(G.R.concat(G.O,del),"ws")):G.P.concat(G.R,G.O,del)}
+function e186GRow(c,prev){if(!E186.tlab) return ""; var l=E186.g[c.id]; if(prev&&E186.g[prev.id]===l) return "";
+ return '<tr class="e186-gr"><td colspan="'+HS_COLS.ws.length+'">'+l+'</td></tr>'}
+function e186OpenedTd(c){if(E186.v!=="D") return ""; var w=e186St("home").when[c.id]; return '<td class="e186-lo">'+(w||'<span class="is-none">&ndash;</span>')+'</td>'}
+function e186OpenedVal(c){var i=e186St("home").recent.indexOf(c.id); return i<0?null:1000-i}
+/* opened means entered: any route into a workspace ends in render() with ctx on it */
+function e186Seen(){var id=null; try{id=ctx!=="agency"&&byId[ctx]&&!byId[ctx].deletedOn&&!solo&&!PREVIEW&&hasAgency()?ctx:null}catch(e){}
+ var k=id?e186Acct()+"|"+e186Who()+"|"+id:null; if(k===E186.last) return; E186.last=k; if(!id) return;
+ var st=e186St(); st.recent=[id].concat(st.recent.filter(function(x){return x!==id})).slice(0,30);
+ Object.keys(st.when).forEach(function(x){if(st.when[x]==="Just now") st.when[x]="Today"}); st.when[id]="Just now"; e186Save()}
+function e186Toggle(a,id){var was=E186.fa; E186.fa=a; var st=e186St(a), i=st.pins.indexOf(id); if(i>-1) st.pins.splice(i,1); else st.pins.push(id); E186.fa=was; e186Save(); return i<0}
+document.addEventListener("click",function(e){var b=e.target.closest&&e.target.closest("[data-e186pin]"); if(!b) return;
+ e.preventDefault(); e.stopPropagation(); var v=b.dataset.e186pin, i=v.indexOf("|"), a=v.slice(0,i), id=v.slice(i+1), inPop=!!b.closest("#pop,#hdrWsm");
+ e186Toggle(a,id); try{uwHide()}catch(x){}
+ if(document.querySelector(".ws-tbl")&&!inPop){FLASH_CID=id; render(); var t=document.querySelector('.ws-tbl [data-e186pin="'+v+'"]'); if(t) t.focus({preventScroll:true}); return}
+ if(document.querySelector(".ws-tbl")) render();
+ if(popOpen){renderPop(el("popQ").value); var r=document.querySelector('#popL [data-e186pin="'+v+'"]'); r=r&&r.closest("button"); if(r) r.focus({preventScroll:true})}},true);
 function wsPickOrder(L){const t=c=>c.own?0:c.disabled||c.deletedOn?2:1; return L.slice().sort((a,b)=>t(a)-t(b)||String(a.name).localeCompare(String(b.name),undefined,{sensitivity:"base"}))}
 const hdrWsList=()=>asClient?wsPickOrder(clientWsOf()):wsPickOrder(myWorkspaces().filter(c=>!c.deletedOn));   /* vE E075 fix 8: yours, then A to Z, whatever the usage */
 const hdrWsNeeds=c=>!c.own&&!c.disabled&&!c.deletedOn&&[1,2].indexOf(wsNeedTier(c))>-1;
@@ -3890,9 +3962,9 @@ let HDR_WS=null;   /* the open switcher: {trig} */
 function hdrWsClose(refocus){const M=el("hdrWsm"); if(!M||M.hidden) return; M.hidden=true; const s=el("hdrWsScrim"); if(s) s.hidden=true;
  const t=HDR_WS&&HDR_WS.trig; if(t) t.setAttribute("aria-expanded","false"); HDR_WS=null; if(refocus&&t&&t.isConnected) t.focus()}
 function hdrWsRows(q,here){const t=(q||"").trim().toLowerCase(), cur=here!==undefined?here:ctx==="agency"?view.name==="record"?view.id:view.from:ctx;   /* here: the rail's current workspace (change 356) */
- const L=hdrWsList().filter(c=>wsMatch(c,t));   /* vE E021: the shared rule */
+ const L0=hdrWsList(), L=e186Order(L0.filter(c=>wsMatch(c,t)),L0.length,e186LabOn(L0.length)&&!t&&!e105Multi());   /* vE E186 */   /* vE E021: the shared rule */
  const check=on=>`<span class="pop-cur${on?"":" hdr-wsnc"}"${on?"":' aria-hidden="true"'}><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg></span>`;   /* the check's 16px column is kept on every row, so the dots line up */
- return L.length?L.map(c=>`<button type="button" class="pop-r hdr-wsr${c.disabled?" is-off":""}" role="menuitem" data-hdrws="${c.id}" aria-current="${c.id===cur}"${asClient&&c.disabled?" disabled":""}><span class="avatar av-tint${wsAvCls(c)}" style="--c:${c.colour||AGENCY.colour}">${wsAvIn(c)}</span><span class="t">${hdrEsc(c.name)}</span>${c.disabled?'<span class="pop-tag">Disabled</span>':""}${check(c.id===cur)}</button>`).join("")
+ return L.length?L.map(c=>`${e186Head(c)}<button type="button" class="pop-r hdr-wsr${c.disabled?" is-off":""}" role="menuitem" data-hdrws="${c.id}" aria-current="${c.id===cur}"${asClient&&c.disabled?" disabled":""}><span class="avatar av-tint${wsAvCls(c)}" style="--c:${c.colour||AGENCY.colour}">${wsAvIn(c)}</span><span class="t">${hdrEsc(c.name)}</span>${e186Pin(c)}${c.disabled?'<span class="pop-tag">Disabled</span>':""}${check(c.id===cur)}</button>`).join("")
   :`<p class="sub hdr-wsnone">${t?nrHTML(q):"You haven’t been added to a workspace yet."}</p>`}
 function hdrWsOpen(trig){
  if(HDR_WS&&HDR_WS.trig===trig){hdrWsClose(true); return}
@@ -4231,7 +4303,7 @@ function renderMePop(){
    <span class="avatar av-p" style="width:32px;height:32px;font-size:13px">${p.initials}</span>
    <span style="min-width:0"><span style="display:block;font-size:14px;font-weight:600;color:var(--gray-17);white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${p.name}</span><span style="display:block;font-size:12px;color:var(--gray-15);white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${p.email||""}</span></span></div>
   <div style="padding:4px 0"><button class="pop-r" data-meprofile>My Profile</button>
-  <button class="pop-r" data-flash="Not in this prototype">Sign out</button></div>`;
+  <button class="pop-r" data-e188out>Sign out</button></div>`;
  el("mePopL").querySelectorAll("[data-tourreplay]").forEach(b=>b.onclick=e=>{e.stopPropagation();const id=tourReplayId();closeMePop();if(id) tourStart(id)});
  el("mePopL").querySelectorAll("[data-meprofile]").forEach(b=>b.onclick=()=>{closeMePop();pfOpen()});   /* vE E099: one My Profile, the same page at every level */
  el("mePopL").querySelectorAll("[data-flash]").forEach(b=>b.onclick=e=>{e.stopPropagation();flash(b,b.dataset.flash)});
@@ -4246,7 +4318,7 @@ function renderClientMePop(){const c=byId[ctx], u=c&&actingClientUser(c), email=
    <span class="avatar av-p" style="width:32px;height:32px;font-size:13px">${email.slice(0,2).toUpperCase()}</span>
    <span style="min-width:0"><span style="display:block;font-size:14px;font-weight:600;color:var(--gray-17);white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${ppName(email,u)}</span>${u&&u[2]?`<span style="display:block;font-size:12px;color:var(--gray-15);white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${email}</span>`:""}</span></div>
   <div style="padding:4px 0"><button class="pop-r" data-meprofile>My Profile</button>
-  <button class="pop-r" data-flash="Not in this prototype">Sign out</button></div>`;
+  <button class="pop-r" data-e188out>Sign out</button></div>`;
  el("mePopL").querySelectorAll("[data-meprofile]").forEach(b=>b.onclick=()=>{closeMePop();pfOpen()});   /* vE E099 */
  el("mePopL").querySelectorAll("[data-flash]").forEach(b=>b.onclick=e=>{e.stopPropagation();flash(b,b.dataset.flash)})}
 
@@ -4439,7 +4511,7 @@ const QA=[["sequences","Sequences","M22 2 11 13M22 2l-7 20-4-9-9-4 20-7z"],
 function homeRow(c,mode){
   const flash=FLASH_CID===c.id, fresh=c.sent===0;
   /* change 173: a counted cell opens its line items (hpop below); change 178: the cells are homeCells(), last 7 days */
-  return '<tr class="crow'+(flash?' crow-flash':'')+'" data-crow="'+c.id+'"><td><div class="cell-main cell-main--ws">'+av(c)+'<span class="ws-id">'
+  return '<tr class="crow'+(flash?' crow-flash':'')+(E186.tdiv===c.id?' e186-div':'')+'" data-crow="'+c.id+'"><td class="e186-pc">'+e186TPin(c)+'<div class="cell-main cell-main--ws">'+av(c)+'<span class="ws-id">'
    /* change 171, 9 Oct 2026 (Hitesh): the open-workspace arrow sits beside the
       name and shows on row hover; the last column it lived in is gone */
    +'<span class="ws-nm"><button class="cn" data-manage="'+c.id+'">'+c.name+'</button>'   /* vE E031: no Yours chip; the name says it (E024) */
@@ -4452,7 +4524,7 @@ function homeRow(c,mode){
    +wsStatusCell(c)   /* change 311: the real state only, on both tables */
    /* change 197: the Workspaces page keeps Emails sent and Reply rate and adds who is inside */
    /* change 203, 12 Oct 2026 (Hitesh): Emails sent and Reply rate leave the Workspaces page; the Dashboard has them */
-   +'<td>'+wsPeopleCell(c,"client")+'</td><td>'+wsPeopleCell(c,"team")+'</td>'
+   +'<td>'+wsPeopleCell(c,"client")+'</td><td>'+wsPeopleCell(c,"team")+'</td>'+e186OpenedTd(c)
    +wsActsCell(c)
    +'</tr>'}
 /* vE E018: Hitesh, 23 Oct 2026, "provide button to open workspace and other shortcut button in this table". Open workspace is
@@ -4464,7 +4536,7 @@ function wsActsCell(c){
  /* vE E100: a disabled workspace keeps its shortcuts; like Open workspace they open it read-only (PRD 3.7). Was E075 fix 19 */
  return '<td class="wsact"><div class="wsact-in"><button type="button" class="shd-button shd-button--secondary shd-button--sm" data-enter="'+c.id+'" aria-label="Open workspace, '+nm+'">Open workspace</button>'
   +WSA_ICO.map(([m,l,d])=>'<button type="button" class="wsact-ic u-tip" data-goto="'+c.id+'|'+m+'" data-uwtip="'+l+'" aria-label="'+l+' in '+nm+'">'
-   +'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="'+d+'"/></svg></button>').join("")+'</div></td>'}
+   +'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="'+d+'"/></svg></button>').join("")+e186TPin(c,1)+'</div></td>'}
 /* ═══ change 338, 20 Oct 2026: the Workspace score (doc 108, board option 01) ═══
    Hitesh, approving option 01: "I agree with your recommendation for workspace score implementation but Workspace
    implementation should be exactly like sequence score – I am talking about design implementation".
@@ -5117,7 +5189,8 @@ const HS_COLS={
  ws:[["name","Workspace","width:29%"],["status","Status","width:10%"],["client","Workspace users","width:13%"],["team","Your team","width:16%"],["acts","","width:322px"]],   /* vE E023: no Highest usage; percent widths fill the card */
  ul:[["name","Workspace",""],["used","Used",""],["limit","Limit",""]]};   /* vE E018: the actions column. vE E022: the Limits table */
 /* name A to Z and status New first start ascending; every figure starts highest first */
-const HS_FIRST={name:1,status:1,pace:1};   /* vE E033: the pace column starts soonest first */   /* change 338: worst score first */
+const HS_FIRST={name:1,status:1,pace:1};
+if(E186.v==="D"){HS_COLS.ws.splice(4,0,["opened","Last opened","width:10%"]); HS_COLS.ws[0][2]="width:28%"; HS_COLS.ws[1][2]="width:9%"; HS_COLS.ws[2][2]="width:12%"; HS_COLS.ws[3][2]="width:13%"}   /* vE E186 */   /* vE E033: the pace column starts soonest first */   /* change 338: worst score first */
 /* production's ChevronUp and ChevronDown (@saleshandy/icons), the 24px glyphs at 14px, stacked in 10x16 */
 const HS_I='<svg class="hs-i" viewBox="0 0 10 16" width="10" height="16" aria-hidden="true" focusable="false">'
  +'<path class="hs-up" fill="currentColor" fill-rule="evenodd" transform="matrix(.5833 0 0 .5833 -2 -2.44)" d="M11.293 8.293a1 1 0 0 1 1.414 0l6 6a1 1 0 0 1-1.414 1.414L12 10.414l-5.293 5.293a1 1 0 0 1-1.414-1.414l6-6Z"/>'
@@ -5131,6 +5204,7 @@ function hsHead(t){const S=HSORT[t];
 /* the key is what the cell shows (homeCells, wsStatusCell, usageHomeCell, wsPeopleCell); null sorts last */
 function hsVal(k,c){
  if(k==="name") return String(c.name);
+ if(k==="opened") return e186OpenedVal(c);   /* vE E186 */
  if(k==="status"){if(c.deletedOn) return 3; const s=wsStatus(c); return s==="Active"?0:s==="Paused"?1:2}   /* change 359: New is Active. vE E021: Active, Paused, Disabled, reversible */
  if(k==="client"||k==="team"){if(k==="client"&&c.own) return null; const P=wsPeopleOf(c); return (k==="client"?P.client:P.team).length}   /* change 346, vE E029: the team list already holds the Owners */
  return null}
@@ -9782,7 +9856,7 @@ function vDash(){
   +'<span class="c-a">'+(canAddWs()?(addBlock()?'<span class="sub add-why" id="addwhy">'+addBlock()+'</span>':'')+'<button class="shd-button shd-button--primary" id="dashAdd"'+(addBlock()?' disabled aria-describedby="addwhy"':'')+'>'+ADD_I+'Add a workspace</button>':'')+'</span></div>'
   +wsfChips()
   +wsTableOpen()+wsHeadHTML()
-  +'<tbody>'+(wsAll.slice(pg.from,pg.to).map(c=>homeRow(c)).join("")||'<tr class="ws-none"><td colspan="5">'+(cliQ.trim()?noneHTML(nrText(cliQ),'<button type="button" class="linkbtn" data-cliqclr>Clear search</button>'):noneHTML('No workspaces match','<button type="button" class="linkbtn" data-cliclear>Clear</button>'))+'</td></tr>')+'</tbody></table></div>'   /* vE E125 */
+  +'<tbody>'+(wsAll.slice(pg.from,pg.to).map((c,i,A)=>e186GRow(c,A[i-1])+homeRow(c)).join("")||'<tr class="ws-none"><td colspan="5">'+(cliQ.trim()?noneHTML(nrText(cliQ),'<button type="button" class="linkbtn" data-cliqclr>Clear search</button>'):noneHTML('No workspaces match','<button type="button" class="linkbtn" data-cliclear>Clear</button>'))+'</td></tr>')+'</tbody></table></div>'   /* vE E125 */
   +wslPager(wsAll.length)
   +'</div>';
  /* single-use: whether or not FLASH_CID matched a row above, it does not
@@ -9936,7 +10010,41 @@ document.addEventListener("click",e=>{const b=e.target.closest&&e.target.closest
    account). An empty group was a bare "Nothing in this group." line with no
    way on. Each group now says why it is empty and points at the group or
    action that holds the answer. */
+/* vE E187 (16 Dec 2026, item 2: "invite shortcut in the top cards, with how many users"). A Users card
+   sits second, after Workspaces. Its count is the Users page's own lists (ppTeam, ppClientsMerged), so an
+   Account Admin gets the same people as on Users; disabled people are left out; invited people are in the
+   count, with no number of their own (Users shows invite states). The card opens Users; Invite users opens
+   the invite panel (openInvite, through the existing data-invite wiring). Whoever cannot open Users gets
+   the three cards as before. #e187=B, C or D shows the other directions; A is the default. */
+const E187_OPT=(()=>{try{const m=decodeURIComponent(location.hash.replace(/^#/,"")).match(/(?:^|&)e187=([ABCD])(?:&|$)/);return m?m[1]:"A"}catch(e){return "A"}})();
+function e187Counts(){
+ const team=ppTeam().length, wu=ppClientsMerged().length;   /* vE E187c: everyone, as Users counts them */
+ return {team,wu,total:team+wu}}
+function e187Parts(){
+ const n=e187Counts(), o=E187_OPT;
+ const head='<span class="hero-h"><span class="hero-t">'+svg("people")+'<button type="button" class="e187-open" data-e187users aria-label="Users, '+f(n.total)+'. Open Users">Users</button></span>'
+  +(o==="A"||o==="C"?'<button type="button" class="linkbtn e187-inv" data-invite="">Invite users</button>':'')+'</span>';
+ const btn='<button type="button" class="shd-button shd-button--secondary shd-button--sm e187-btn" data-invite="">Invite users</button>';
+ const val=o==="D"?'<span class="hero-vrow"><span class="hero-v">'+f(n.total)+'</span>'+btn+'</span>':'<span class="hero-v">'+f(n.total)+'</span>';
+ const foot='<span class="hero-f"><span class="hero-dot" style="--c:var(--gray-11)">'+f(n.team)+' your team</span><span class="hero-dot" style="--c:var(--gray-11)">'+f(n.wu)+' workspace user'+(n.wu===1?'':'s')+'</span></span>';
+ return head+val+foot+(o==="B"?btn:"")}
 function heroCards(mine,tch,rep,items){
+ const h=heroCards0(mine,tch,rep,items);
+ if(!canI("members")) return h;
+ const t=document.createElement("template"); t.innerHTML=h;
+ const hero=t.content.firstElementChild, first=hero&&hero.firstElementChild; if(!first) return h;
+ if(E187_OPT==="C"){
+  hero.classList.add("hero--duo"); first.classList.add("e187-duo");
+  first.innerHTML='<span class="e187-half">'+first.innerHTML+'</span><span class="e187-half e187-card e187-card--C">'+e187Parts()+'</span>';
+ }else{
+  if(E187_OPT!=="A") hero.classList.add("hero--4");   /* vE E187b: A keeps three cards */
+  first.insertAdjacentHTML("afterend",'<div class="hero-card hero-card--still e187-card e187-card--'+E187_OPT+'">'+e187Parts()+'</div>');
+  if(E187_OPT==="A") [...hero.children].forEach(c=>{if(c!==first&&!c.classList.contains("e187-card")&&/Active sequences/.test(c.textContent)) c.remove()});   /* vE E187b */
+ }
+ return hero.outerHTML}
+document.addEventListener("click",e=>{const b=e.target&&e.target.closest&&e.target.closest("[data-e187users]"); if(!b) return;
+ ctx="agency"; asClient=false; inMod=null; view={name:"people"}; render()});
+function heroCards0(mine,tch,rep,items){
  const kf=n=>n>=1000?(n/1000).toFixed(n>=10000?0:1).replace(/\.0$/,"")+"k":f(n);
  /* change 221 (item 17): the card's line is the Status column's states, each shown only
     when it has a workspace, so the counts add up to the big number. "Running" and "at a
@@ -13565,8 +13673,9 @@ function modalHTML(){
    <p style="font-size:14px;line-height:21px;margin:0">${isDel
      ? `Its sequences, prospects, email accounts and users are removed for everyone. You can restore it within 30 days; after that it is gone.`
      : `Every sequence pauses. ${c.name}\u2019s workspace users are signed out and can\u2019t sign in until you enable it again. Your team can still open the record.`}</p>${isDel&&mbxBought(c)?`<p style="font-size:14px;line-height:21px;margin:12px 0 0">It holds ${mbxBought(c)} bought email account${mbxBought(c)===1?"":"s"}. ${mbxBought(c)===1?"It pauses and stays":"They pause and stay"} billed for 30 days, and ${mbxBought(c)===1?"gets":"get"} active again if you restore it.</p>`:""}${isDel&&delOnlyTeam(c).length?`<p style="font-size:14px;line-height:21px;margin:12px 0 0">${listAnd(delOnlyTeam(c).map(t=>t.name))} ${delOnlyTeam(c).length===1?"works":"work"} only in ${c.name}. They\u2019ll be disabled until you give them another workspace or restore this one.</p>`:""}${isDel
-     ? `<p style="font-size:14px;line-height:20px;margin:16px 0 8px;color:#1F2937">Confirm by giving a reason below (at least 10 characters).</p>
-   <input type="text" id="delConfirm" name="reason" maxlength="500" autocomplete="off" aria-label="Reason for deleting ${c.name}" style="display:block;width:100%;box-sizing:border-box">`:""}`,
+     ? `<p style="font-size:14px;line-height:20px;margin:16px 0 8px;color:#1F2937">Confirm by giving a reason below.</p>
+   <input type="text" id="delConfirm" name="reason" maxlength="500" autocomplete="off" aria-label="Reason for deleting ${c.name}" aria-describedby="delErr" style="display:block;width:100%;box-sizing:border-box">
+   <p id="delErr" role="alert" hidden style="font-size:12px;line-height:16px;margin:6px 0 0;color:var(--red-12)">Enter a reason of at least 10 characters.</p>`:""}`,
    `<button class="shd-button shd-button--tertiary" data-mclose>Cancel</button>
     <button class="shd-button shd-button--${isDel?"danger":"primary"}" data-mconfirm${isDel?" disabled":""}>${isDel?"Delete workspace":"Disable workspace"}</button>`,"modal--450");   /* vE E144 F6: Cancel, verb plus object type; vE E177: a reason replaces the typed "delete" */
 }
@@ -13674,8 +13783,11 @@ function renderModal(){
  };
  {const di=L.querySelector("#delConfirm");   /* vE E068: typed confirm, delete-modal.tsx l.83-85 focus, validator.ts l.4 exact match */
   if(di){const okb=L.querySelector("[data-mconfirm]");
-   di.oninput=()=>{okb.disabled=delReasonLen(di.value)<DEL_REASON_MIN};   /* vE E177 */
-   di.onkeydown=e=>{if(e.key==="Enter"){e.preventDefault(); if(delReasonLen(di.value)>=DEL_REASON_MIN) okb.click()}};
+   const er=L.querySelector("#delErr"), short=()=>{const n=delReasonLen(di.value); return n>0&&n<DEL_REASON_MIN};
+   const showErr=on=>{er.hidden=!on; di.style.borderColor=on?"var(--red-12)":""; di.setAttribute("aria-invalid",on?"true":"false")};   /* vE E177c: the rule shows only as an error */
+   di.oninput=()=>{okb.disabled=delReasonLen(di.value)<DEL_REASON_MIN; if(!er.hidden&&!short()) showErr(false)};   /* vE E177 */
+   di.onblur=()=>{if(short()) showErr(true)};   /* vE E177c: a typed reason under 10 characters, once the person leaves the field */
+   di.onkeydown=e=>{if(e.key==="Enter"){e.preventDefault(); if(delReasonLen(di.value)>=DEL_REASON_MIN) okb.click(); else if(short()) showErr(true)}};
    di.focus()}}
  el("mscrim").onclick=e=>{if(e.target.id==="mscrim"){modal=null;renderModal()}};
  {const sl=L.querySelector("#shShare"); if(sl) sl.oninput=()=>{const sh=+sl.value, id=modal.client, mn=+sl.min, mx=+sl.max;
@@ -13980,7 +14092,8 @@ function ivxPageHTML(id,I){
  const field=(label,val,cls,extra)=>`<div><span class="ivx-lab">${label}</span><div class="ivx-in${cls?" "+cls:""}">${val}</div>${extra||""}</div>`;
  const CHK=`<div class="ivx-chk">${["8 characters minimum","One uppercase character","One lowercase character","One numerical character"].map(t=>`<span>${IVX_I.ok}${t}</span>`).join("")}</div>`;
  const signup=`<div class="ivx-form"><div class="ivx-row2">${field("First name*",I.first)}${field("Last name*",I.last)}</div>${field("Work email*",I.to,"is-dis")}${field("Password*","••••••••••••","is-pw",CHK)}<button type="button" class="ivx-btn" data-ivxgo="signup">Sign up</button></div>`;
- const signin=`<div class="ivx-form">${field("Work Email","Enter your work email address","is-ph")}${field("Password","Enter your password","is-ph")}<button type="button" class="ivx-btn" data-ivxgo="signin">Login</button></div>`;
+ const signin=I.e188?`<div class="ivx-form" data-e188f>${field("Work Email",I.to,"is-dis")}<div><label class="ivx-lab" for="e188Pw">Password</label><input type="password" id="e188Pw" class="ivx-in" value="prototype-password" autocomplete="current-password"></div><button type="button" class="ivx-btn" data-ivxgo="signin">Login</button></div>`   /* vE E188 */
+  :`<div class="ivx-form">${field("Work Email","Enter your work email address","is-ph")}${field("Password","Enter your password","is-ph")}<button type="button" class="ivx-btn" data-ivxgo="signin">Login</button></div>`;
  const LETSGO=`<div class="ivx-hd"><p class="ivx-h"><span>Let's go!</span><span>Your team is waiting for you.</span></p></div>`;
  const OAUTH=`<div class="ivx-oauth"><button type="button" class="ivx-btn is-sec" data-ivxgo="signup">${IVX_I.google}Sign up with Google</button><button type="button" class="ivx-btn is-sec" data-ivxgo="signup">${IVX_I.microsoft}Sign up with Microsoft</button><div class="ivx-or">OR</div></div>`;
  const PRIV=`<p class="ivx-foot">By clicking sign up, you agree to the Saleshandy’s <span class="ivx-link">Privacy Policy</span> and <span class="ivx-link">Terms of Service</span>.</p>`;
@@ -14031,6 +14144,7 @@ function ivxAct(a){const id=ivxCurId(), I=view.I||ivxScn(id), go=x=>{ivxOpen(x,I
  if(a==="accept"){if(id==="e-sso") return go("p-sso");
   if(I.kind==="team") return go(ivxUsable(I)?"p-team":"p-inactive");
   return go(ivxUsable(I)?(I.wl?"p-clw":"p-cl"):"p-inactive-cl")}
+ if(a==="signin"&&I.e188) return e188SignIn(I);   /* vE E188 */
  if(a==="signup"||a==="signin"){if(I.kind==="team") return ivxLandTeam(I.key); if(I.to&&!I.anon) return ivxLandClient(I.to); return ivxNote("Signs the workspace user in to their workspace.")}
  if(a==="login"||a==="inlogin"){if(I.kind==="team") return ivxNote("Opens the standard sign-in page."); return go(I.wl?"p-login-on":"p-login-off")}
  if(a==="forgot"){if(I.anon){ivxOpen("e-reset",Object.assign(ivxScn("e-reset"),{wl:I.wl,scn:false}));render();return} return go("e-reset")}
@@ -14040,6 +14154,7 @@ function ivxAct(a){const id=ivxCurId(), I=view.I||ivxScn(id), go=x=>{ivxOpen(x,I
 function ivxPreview(v){const I=v.indexOf("t:")===0?ivxTeam(v.slice(2)):ivxClient(v.slice(2)); if(!I) return;
  ivxOpen(I.kind==="team"?"e-team":I.wl?"e-clw":"e-cl",I); render()}
 function render(){
+ e186Seen();   /* vE E186 */
  if(asClient&&CLIENT_SESSION&&ACTING_EMAIL&&byId[ctx]&&byId[ctx].disabled){const alt=clientWsOf().filter(x=>!x.disabled).sort((a,b)=>a.name.localeCompare(b.name))[0]; if(alt){ctx=alt.id; view={name:"clients"}} else view={name:"refused"}}
  if(asClient&&view.name!=="clients"&&view.name!=="refused"&&!view.e159c&&!(view.name==="apiint"&&byId[ctx]&&actingRole(byId[ctx])==="Workspace Admin")) view={name:"clients"};   /* vE E169: a Workspace Admin opens API & Integrations (B.2 I1, I4, I5) */   /* vE E159c: the signed-in invite pages are the one view a client session can show */   /* change 351: one guard, a client session has no agency view */
  pnRoute();   /* vE E102: the person page is gone; its route opens the panel */
@@ -14067,6 +14182,7 @@ function render(){
    PREVIEW=false;openProspect=null;openSeq=null;openReply=null;
    if(land){ctx=land.id;inMod="sequences";view={name:"clients"}} else {ctx="agency";inMod=null;view={name:"nows"}}}
   else if(ctx!=="agency"&&NOAD_ADMIN_VIEWS.indexOf(view.name)>-1) view={name:"clients"};}
+ e188Seen();   /* vE E188 */
  document.querySelector(".app").classList.toggle("invite-mode",view.name==="invite"||view.name==="login"||view.name==="refused"||view.name==="ivx");   /* vE E096 */
  /* M1 and M2 are blocking, so the shell goes with them (16 §2.2), and neither
     is reachable by anyone but the owner. */
@@ -15183,7 +15299,7 @@ function resetToNormal(){
    keeps its k=v meaning, and the params ride along across the reload. */
 const HASHX=(()=>{const raw=decodeURIComponent(location.hash.replace(/^#/,""));const p={};let route="";
  raw.split("&").filter(Boolean).forEach(seg=>{const i=seg.indexOf("="),k=i<0?seg:seg.slice(0,i),v=i<0?"":seg.slice(i+1);
-  if(k==="as"||k==="guide"||k==="slow"||k==="chrome"||k==="model"||k==="cols"||k==="from"||k==="plan"||/^ws(q|status|usage|team|client|sort|page|size)$/.test(k)||/^ul(q|status|usage|sort|page|size)$/.test(k)){p[k]=v;return}   /* vE E022: the Limits table's keys */   /* vE E021: the list's state */ if(!route) route=seg});
+  if(k==="e186"||k==="as"||k==="guide"||k==="slow"||k==="chrome"||k==="model"||k==="cols"||k==="from"||k==="plan"||/^ws(q|status|usage|team|client|sort|page|size)$/.test(k)||/^ul(q|status|usage|sort|page|size)$/.test(k)){p[k]=v;return}   /* vE E022: the Limits table's keys */   /* vE E021: the list's state */ if(!route) route=seg});
  return {route,p}})();
 /* vE E029, 23 Oct 2026: one role model (Hitesh's final setup); the access model switch and `model=atm` are gone. */
 const H0=HASHX.route?"#"+HASHX.route:"";
@@ -15235,7 +15351,7 @@ const bindSearch=(id,set)=>{const i=el(id);if(!i)return;i.oninput=()=>{set(i.val
 /* vE E023: with no usage column the default is plain: your own first, then A to Z, disabled and deleted last */
 const wsHomeOrder=list=>wsPickOrder(list);   /* vE E144 F23: the shared order */
 const wslRows=mine=>{const del=WSF.status.indexOf("Deleted")>-1&&canI("destructive")?CLIENTS.filter(c=>c.deletedOn):[];   /* vE E075 fix 3: deleted workspaces are listed only when Deleted is chosen */
- return hsApply(wsHomeOrder(mine.concat(del)).filter(c=>wsHomeMatch(c,cliQ)&&wsfPass(c)),"ws")};
+ return e186Tbl(wsHomeOrder(mine.concat(del)).filter(c=>wsHomeMatch(c,cliQ)&&wsfPass(c)),mine.length)};   /* vE E186 */
 /* vE E025: Home has no Usage filter; Usage & limits keeps it (ULF_DEF) */
 const WSF_USAGE=["usage","Usage",[["r0","0–50%"],["r51","51–85%"],["r86","86–99%"],["r100","100%"]]];   /* vE E128: the usage bar's own bands (green under 51, yellow 51 to 85, red 86 up), Chintan: show the range, not words */
 const WSF_DEF=[
@@ -15758,15 +15874,15 @@ function e105XWs(a){const A=E105_ACCTS[a], e=e105Email(); if(!A||!e) return [];
 function e105Pop(t,q){const P=el("popL"), A=e105Accts(), e=e105Email();
  const ck=on=>`<span class="pop-cur${on?"":" hdr-wsnc"}"${on?"":' aria-hidden="true"'}>${POP_CHECK}</span>`;
  const av=c=>`<span class="avatar av-tint${wsAvCls(c)}" style="--c:${c.colour||AGENCY.colour}">${wsAvIn(c)}</span>`;
- const row=(go,c,cur)=>`<button type="button" class="pop-r e105-r${c.disabled?" is-off":""}" data-e105go="${go}" aria-current="${cur}">${av(c)}<span class="t">${hdrEsc(c.name)}</span>${c.disabled?'<span class="pop-tag">Disabled</span>':""}${ck(cur)}</button>`;
+ const row=(go,c,cur)=>`<button type="button" class="pop-r e105-r${c.disabled?" is-off":""}" data-e105go="${go}" aria-current="${cur}">${av(c)}<span class="t">${hdrEsc(c.name)}</span>${e186Pin(c,go.slice(0,go.indexOf("|")))}${c.disabled?'<span class="pop-tag">Disabled</span>':""}${ck(cur)}</button>`;
  /* a client-access heading carries that agency's brand when its Whitelabel is on (doc 150: "under that agency's name and brand") */
  const head=(a,id,cl)=>{const wl=cl&&a.a==="home"&&e105HomeWl(); return `<div class="pop-h e105-h" id="${id}">${wl?`<img class="e105-bi" src="${BRAND.icon}" alt="">`:""}<span>${hdrEsc(wl?BRAND.companyName:a.name)}</span></div>`};
  const G=A.map((a,i)=>{const hid="e105h"+i;
-  if(a.a==="home"&&a.team){const was=asClient; asClient=false; const W=hdrWsList().filter(c=>wsMatch(c,t)), kids=W.length?hdrWsRows(t,E105X?"":ctx==="agency"?null:ctx):""; asClient=was;
+  if(a.a==="home"&&a.team){const was=asClient; asClient=false; E186.fa="home"; const W=hdrWsList().filter(c=>wsMatch(c,t)), kids=W.length?hdrWsRows(t,E105X?"":ctx==="agency"?null:ctx):""; E186.fa=null; asClient=was;   /* vE E186 */
    const acur=!E105X&&ctx==="agency", adm=t||noAdmin()?"":`<button type="button" class="pop-r pop-r--acct" data-e105go="home|agency" aria-current="${acur}"><span class="pop-ico">${POP_GRID}</span><span class="t">Admin Panel</span>${ck(acur)}</button>`;
    if(!adm&&!kids) return "";
    return `<div class="e105-g" role="group" aria-labelledby="${hid}">${head(a,hid)}${adm}${kids?`<div class="pop-kids${t||noAdmin()?" pop-kids--q":""}" role="group" aria-label="Workspaces">${kids}</div>`:""}</div>`}
-  const W=wsPickOrder((a.a==="home"?e105HomeWs(e):e105XWs(a.a)).filter(c=>wsMatch(c,t))); if(!W.length) return "";   /* vE E144 F23 */
+  const W0=a.a==="home"?e105HomeWs(e):e105XWs(a.a), W=e186Order(W0.filter(c=>wsMatch(c,t)),W0.length,false,a.a);   /* vE E186 */ if(!W.length) return "";   /* vE E144 F23 */
   const cur=c=>a.a==="home"?!E105X&&ctx===c.id:!!E105X&&E105X.a===a.a&&ctx===c.id;
   if(a.normal) return `<div class="e105-g" role="group" aria-label="${hdrEsc(a.name)}">${row(a.a+"|"+W[0].id,W[0],cur(W[0]))}</div>`;
   return `<div class="e105-g" role="group" aria-labelledby="${hid}">${head(a,hid,1)}${W.map(c=>row(a.a+"|"+c.id,c,cur(c))).join("")}</div>`}).filter(Boolean);
@@ -15838,6 +15954,47 @@ document.addEventListener("click",e=>{const j=e.target.closest&&e.target.closest
  if(j.hasAttribute("data-e159cjoin")){e105Accept(); const ag=brandOn()?BRAND.companyName:AGENCY.name; e105Toast("You joined "+ag+"."); return}
  E105X={a:"ao",email:E159C_ME}; const c=e105XWs("ao")[0]; asClient=true; CLIENT_SESSION=true; ACTING_EMAIL=E159C_ME; ctx=c.id; view={name:"clients"}; e105FirstMod(c); render()});
 document.addEventListener("submit",e=>{if(!e.target.matches||!e.target.matches("[data-e105form]")) return; e.preventDefault(); e105Accept()});
+
+/* ═══ vE E188 (16 Dec 2026, review item 13, Hitesh: "When user logs out and log back in then he should directly enters into last workspace or
+   admin panel he was into."; PRD D73). The place a person was last in is kept per person and per account, beside E186's pins and recent
+   (st.last: {k:"admin"} or {k:"ws",id}). Signing in lands there. It falls back to the landing after sign-up (ivxLandTeam, ivxLandClient,
+   the first workspace A to Z of another account) when there is no last place, the workspace was deleted or the person lost access to it,
+   it is disabled and they are a workspace user, or an Account Member's last place was an Admin Panel they can no longer open.
+   A login in two accounts signs back in to the account it signed out of, and lands in that account's last place.
+   A cold load from a hash or the Demo panel is not a sign-in: it keeps the landing the link names. ═══ */
+function e188Place(){
+ if(solo||PREVIEW||["ivx","login","invite","refused","nows","m1","m2"].indexOf(view.name)>-1) return null;
+ if(ctx==="agency") return asClient?null:{k:"admin"};
+ var c=byId[ctx]; return c&&!c.deletedOn?{k:"ws",id:ctx}:null}
+function e188Seen(){var p=e188Place(); if(!p) return; var st=e186St(); if(JSON.stringify(st.last||null)===JSON.stringify(p)) return; st.last=p; e186Save()}
+/* may this person land there now */
+function e188Valid(p,I){if(!p) return false;
+ if(I.kind==="team"){var P=PEOPLE[I.key]; if(!P||P.disabled) return false;
+  if(p.k==="admin") return P.role!=="Member";
+  var c=byId[p.id]; return !!c&&!c.deletedOn&&myWorkspaces().some(function(x){return x.id===p.id})}
+ if(p.k!=="ws") return false;
+ var w=byId[p.id]; return !!w&&!w.deletedOn&&!w.disabled&&(w.users||[]).some(function(u){return u[0].toLowerCase()===I.to.toLowerCase()})}
+function e188SignOut(){closeMePop(); e188Seen();
+ var em=e105Email(); if(!em){flash(el("meBtn"),"Not in this prototype"); return}
+ var tk=e105TeamKey(em), I={kind:tk?"team":"client",key:tk,to:em,e188:true,a:E105X?E105X.a:"home",wl:false,anon:false};
+ ivxOpen(brandOn()?"p-login-on":"p-login-off",I); render()}
+function e188SignIn(I){
+ var em=I.to.toLowerCase(), tk=I.kind==="team"?I.key:null;
+ IVX_BACK=null; modal=null; drawer=null; clearReceipt(); solo=false; PREVIEW=false; E105X=null; inMod=null; openProspect=null; openSeq=null; openReply=null;
+ if(tk){me_=tk; asClient=false; CLIENT_SESSION=false; ACTING_EMAIL=null} else {asClient=true; CLIENT_SESSION=true; ACTING_EMAIL=em}
+ if(I.a&&I.a!=="home"){
+  var W=e105XWs(I.a), lp=e186St(I.a).last, c=(lp&&lp.k==="ws"&&W.filter(function(w){return w.id===lp.id})[0])||W.slice().sort(function(x,y){return x.name.localeCompare(y.name)})[0];
+  if(c){LASTSEEN[em]="just now"; e105Pick(I.a,c.id); if(typeof sessRender==="function") sessRender(); return}}
+ var p=e186St("home").last;
+ if(!tk&&!CLIENTS.some(function(c){return !c.deletedOn&&(c.users||[]).some(function(u){return u[0].toLowerCase()===em})})){ivxNote("No workspace is left for this login."); return}
+ if(e188Valid(p,I)){LASTSEEN[tk?PEOPLE[tk].name:em]="just now";
+  if(p.k==="admin"){ctx="agency";asClient=false;inMod=null;view=homeView()}
+  else if(tk){ctx=p.id;inMod="sequences";view={name:"clients"}}
+  else {ctx=p.id;view={name:"clients"}; e105FirstMod(byId[p.id])}
+  render(); if(typeof sessRender==="function") sessRender(); return}
+ return tk?ivxLandTeam(tk):ivxLandClient(em)}
+document.addEventListener("click",function(e){var b=e.target.closest&&e.target.closest("[data-e188out]"); if(!b) return; e.preventDefault(); e.stopPropagation(); e188SignOut()},true);
+document.addEventListener("keydown",function(e){if(e.key!=="Enter"||!e.target.closest||!e.target.closest("[data-e188f]")) return; e.preventDefault(); var b=document.querySelector("[data-e188f] [data-ivxgo=signin]"); if(b) b.click()});
 
 /* ── reviewer states (#e105=<state>) ── */
 function e105Phone(){const d=document.createElement("div"); d.className="e105-ph";
@@ -17058,6 +17215,30 @@ input[type=checkbox]:disabled,input[type=radio]:disabled{opacity:.35;cursor:not-
    Prospects contacted footer may wrap instead of running out of its card */
 @media (max-width:959px){.hero{grid-template-columns:minmax(0,1fr)}}
 .hero-f>span.hero-f-wrap{white-space:normal}
+/* vE E187: four cards share the row when the Users card shows (it shows to whoever can open Users).
+   The card is the Workspaces card's pattern: label, count, a line that adds up to the count. The
+   card opens Users (the label is the button, stretched over the card); Invite users opens the invite panel. */
+.hero.hero--4{grid-template-columns:repeat(3,minmax(0,1fr)) minmax(0,1.2fr)}
+@media (max-width:1199px){.hero.hero--4{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media (max-width:959px){.hero.hero--4{grid-template-columns:minmax(0,1fr)}}
+.e187-card{position:relative}
+.hero-card.e187-card:hover{box-shadow:var(--shadow-xs),0 0 0 1px var(--gray-23)}
+.e187-open{background:none;border:0;padding:0;margin:0;font:inherit;color:inherit;cursor:pointer;text-align:left}
+.e187-open::after{content:"";position:absolute;inset:0;border-radius:8px}
+.e187-open:focus-visible{outline:none}.e187-open:focus-visible::after{outline:2px solid #1D4ED8;outline-offset:0}
+.e187-card .e187-inv{position:relative;z-index:1;flex:none;font-size:13px;line-height:inherit;white-space:nowrap}
+.e187-card .e187-inv:hover{text-decoration:underline}
+.e187-card .e187-btn{position:relative;z-index:1;flex:none;margin:0}
+.e187-card .hero-vrow{align-items:center;flex-wrap:nowrap}
+.e187-card--B .e187-btn{align-self:flex-start;margin-top:4px}
+/* option C: Users sits in the Workspaces card, as its second half */
+.hero.hero--duo{grid-template-columns:minmax(0,1.5fr) minmax(0,1fr) minmax(0,1fr)}
+.hero-card.e187-duo{flex-direction:row;gap:0;padding:0}
+.e187-half{display:flex;flex-direction:column;gap:8px;flex:1 1 0;min-width:0;padding:16px 20px}
+.e187-half+.e187-half{border-left:1px solid var(--gray-13)}
+.e187-half.e187-card:hover{background:#F9FAFB;border-radius:0 8px 8px 0}
+.e187-half .e187-open::after{border-radius:0 8px 8px 0}
+
 .hp-cell{display:block;width:calc(100% + 12px);margin:-6px -6px;padding:6px;background:none;border:0;border-radius:4px;font:inherit;color:inherit;text-align:left;cursor:pointer}
 .hp-cell:hover,.hp-cell[aria-expanded="true"]{background:#f3f4f6}.hp-cell:focus-visible{outline:2px solid #1D4ED8;outline-offset:0}
 /* change 218: the Usage pop-up names each resource in full, as the Limits tab does; change 327: 500px, so "Runs out soon"
@@ -19321,7 +19502,7 @@ else if(/(^|[#&])present\b/.test(location.hash)){sOpen=true;sessShow(true);sessG
 else{el("sess").hidden=true;el("sessReopen").hidden=true;document.body.style.paddingBottom="0"}
 </script>
 <script>
-(function(){var B="00f2893";window.__B=B;document.title=(typeof brandTitle==="function"?brandTitle():"Saleshandy, version C")+", build "+B;
+(function(){var B="83b98b4";window.__B=B;document.title=(typeof brandTitle==="function"?brandTitle():"Saleshandy, version C")+", build "+B;
  console.log("%cversion C build "+B,"background:#1D4ED8;color:#fff;padding:2px 6px;border-radius:3px");
  window.BUILD=B;})();
 </script>
@@ -21371,6 +21552,57 @@ input[type=checkbox].e150-mixed{background:#1d4ed8 url("data:image/svg+xml;utf8,
 .e178-ooo{margin-top:15px}
 .pf-sw:disabled{cursor:default;opacity:.5}
 
+</style>
+<style id="e186css">
+/* vE E186: pinned and recent first. The switcher gains one 16px slot before the check (288 + 16 + the row's 10px gap), so no name wraps that did not wrap before */
+#pop{width:314px}
+#pop .pop-l{max-height:min(64vh,610px)}   /* three headings (30px each) fit without a scroll where ten workspaces fitted before */
+.e186-p{flex:none;width:24px;height:24px;margin:-4px;border-radius:4px;display:grid;place-items:center;color:#6B7280;visibility:hidden;cursor:pointer}
+.e186-p svg{width:16px;height:16px;display:block}
+.pop-r:hover .e186-p,.pop-r:focus-visible .e186-p,.e186-p[aria-pressed="true"]{visibility:visible}
+.e186-p[aria-pressed="true"]{color:#1D4ED8}
+.e186-p:hover{background:#DBEAFE;color:#1D4ED8}
+.pop-r.is-off .e186-p[aria-pressed="true"]{color:#9CA3AF}
+.pop-r:disabled .e186-p{display:none}
+#popL .e186-h{position:relative}
+#popL .pop-kids:not(.pop-kids--q) .e186-h::after{content:"";position:absolute;left:-14px;top:0;bottom:0;border-left:1px solid var(--gray-23);pointer-events:none}
+#popL .pop-kids:not(.pop-kids--q) .e186-h:first-child::after{top:-8px}
+/* the Workspaces page: beside the name, before the open arrow */
+.home-tbl .e186-tp{width:20px;height:20px;flex:none;margin:0 0 0 4px;border:0;background:none;border-radius:4px;padding:0;display:grid;place-items:center;align-self:center;color:#6B7280;cursor:pointer;visibility:hidden}
+.home-tbl .e186-tp svg{width:16px;height:16px;display:block}
+.home-tbl .crow:hover .e186-tp,.home-tbl .crow:focus-within .e186-tp,.home-tbl .e186-tp[aria-pressed="true"]{visibility:visible}
+.home-tbl .e186-tp[aria-pressed="true"],.wsact-ic.e186-ap[aria-pressed="true"]{color:#1D4ED8}
+.home-tbl .e186-tp:hover{background:#DBEAFE;color:#1D4ED8}
+.home-tbl .e186-tp:focus-visible{outline:2px solid #1D4ED8;outline-offset:1px}
+.home-tbl tr.e186-gr td{height:32px;padding-top:0!important;padding-bottom:0!important;vertical-align:middle;background:#F9FAFB;font-size:12px;line-height:16px;font-weight:600;color:#4B5563}
+.home-tbl tr.e186-gr:hover td{background:#F9FAFB}
+.home-tbl td.e186-lo{font-size:13px;line-height:20px;color:#1F2937;white-space:nowrap}
+.home-tbl tr.e186-div td{border-bottom:2px solid #D1D5DB}
+/* option A: a fifth icon in Actions, so the column and its label grow by one icon (34 + 2) */
+.e186-A .home-tbl th.th-acts{width:358px!important}
+.e186-A .th-acts-l{width:334px}
+@media (max-width:700px){.home-tbl tr.e186-gr{display:none}}
+</style>
+<style id="e186bcss">
+/* vE E186b: a 40px lead-in before the logo holds the pin on every row. The first cell keeps its place in the table (no new column, so
+   every other column, the mobile cards and the sort header keep working); its left padding grows from 24 to 64 and the pin sits in the gap. */
+table.organism.ws-tbl td.e186-pc{position:relative;padding-left:64px}
+table.organism.ws-tbl thead th:first-child{padding-left:64px}
+.ws-tbl thead th.th-s:first-child:hover{background-color:transparent;background-image:linear-gradient(to right,transparent 40px,var(--gray-100) 40px)}
+.home-tbl .e186-tp{position:absolute;left:16px;top:13px;width:32px;height:32px;margin:0;border-radius:6px;visibility:visible;color:#8C8C8C}   /* vE E186b: Gray 7, 3.4:1 on white (a control needs 3:1) */
+.home-tbl .e186-tp svg{width:16px;height:16px}
+.home-tbl .e186-tp[aria-pressed="false"]:hover{background:#F3F4F6;color:#4B5563}
+.home-tbl .e186-tp[aria-pressed="true"]{color:#1D4ED8}
+.home-tbl .e186-tp[aria-pressed="true"] svg{width:20px;height:20px}   /* production's blue pin is drawn on a 20px grid, the outline on 16: both at native size read the same weight */
+.home-tbl .e186-tp[aria-pressed="true"]:hover{background:#DBEAFE;color:#1D4ED8}
+.home-tbl .e186-tp:focus-visible{outline:2px solid #1D4ED8;outline-offset:0}
+/* option A kept its pin in Actions with a fifth icon; it is gone, so Actions is back to production's width */
+html.e186-A body .home-tbl th.th-acts{width:322px!important}
+html.e186-A body .th-acts-l{width:298px}
+@media (max-width:700px){
+ .home-tbl tr.crow>td.e186-pc{padding-right:36px}
+ .home-tbl .e186-tp{left:auto;right:-6px;top:-6px}
+}
 </style>
 <script id="e112js">
 /* vE E112: Skip to content, and every tooltip trigger reachable by keyboard whatever the role. */
