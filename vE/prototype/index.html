@@ -7637,7 +7637,7 @@ function personAccessHTML(p){
    :p.owner&&!p.me&&canI("members")?`<button class="shd-button shd-button--tertiary shd-button--sm" disabled title="${ME().role==="Owner"?OWNER_WHY:"An Account Admin can&rsquo;t change, disable or remove an Account Owner."}">Edit</button>`:"";   /* vE E029 */
  const since=p.disabled?`Disabled; their access is kept but they cannot sign in.`:p.invited?(invExpired(p.invited,p.kind==="team")?`Invited ${AGE(p.invited)}; the link expired after ${p.kind==="team"?"24 hours":INVITE_DAYS+" days"}.`:p.invited==="never"?`Invited.`:`Invited ${AGE(p.invited)}, not accepted yet.`):p.kind==="client"?`Workspace user of ${p.c.name} since ${p.c.created||"the start"}.`:p.owner?"Owns the account.":"On your team.";
  const signin=p.invited?`<span class="sub">No password yet; they set it when they accept.</span><button class="linkbtn" data-ppresend="${p.kind==="team"?p.k:p.key}">Resend invite</button>`
-   :`<span class="sub">Signs in with a password they set${p.kind==="client"&&brandOn()&&BRAND.domain?", on "+BRAND.domain:""}.</span><button class="linkbtn" data-preset="${p.email}">Send reset link</button>`;
+   :`<span class="sub">Signs in with a password they set${p.kind==="client"&&brandOn()&&BRAND.domain?", on "+BRAND.domain:""}.</span><button class="linkbtn" data-preset="${p.email}">Send password reset</button>`;
  const only=p.kind==="client"&&(p.c.users||[]).length===1&&!p.invited;
  const row=(k,v,cls)=>`<div class="pacc-r${cls?" "+cls:""}"><span class="pacc-k">${k}</span><div class="pacc-v">${v}</div></div>`;   /* vE E048: the role and workspace rows are pxRows now */
  /* change 350: the line under the tabs is gone; it moves here as rows (Email only when a stored name
@@ -7712,7 +7712,7 @@ function vPerson(){
    const st=k=>TRANSFER.ok[k]?`${PEOPLE[k].name.split(" ")[0]} confirmed`:`waiting for ${PEOPLE[k].name.split(" ")[0]}`;
    return `<div class="msg m-warn" role="status" style="margin:0 24px 12px">${warnI}<span><b>Ownership transfer pending:</b> ${F.name} to ${T.name}; ${st(TRANSFER.from)}, ${st(TRANSFER.to)}. Nothing changes until both confirm.
      <button class="linkbtn" data-trcancel style="margin-left:8px">Cancel transfer</button><span class="sub" style="margin-left:16px">Demo:</span> ${[TRANSFER.from,TRANSFER.to].filter(k=>!TRANSFER.ok[k]).map(k=>`<button class="linkbtn" data-trconfirm="${k}" style="margin-left:8px">Confirm as ${PEOPLE[k].name.split(" ")[0]}</button>`).join(" ")}</span></div>`})():"";
- const reset=p.disabled?"":p.invited?`<button class="shd-button shd-button--tertiary" data-ivxprev="${p.kind==="team"?"t:"+p.k:"w:"+p.email}">Preview invite email</button><button class="shd-button shd-button--tertiary" data-ppresend="${p.kind==="team"?p.k:p.key}">Resend invite</button>`:`<button class="shd-button shd-button--tertiary" data-preset="${p.email}">Send reset link</button>`;
+ const reset=p.disabled?"":p.invited?`<button class="shd-button shd-button--tertiary" data-ivxprev="${p.kind==="team"?"t:"+p.k:"w:"+p.email}">Preview invite email</button><button class="shd-button shd-button--tertiary" data-ppresend="${p.kind==="team"?p.k:p.key}">Resend invite</button>`:`<button class="shd-button shd-button--tertiary" data-preset="${p.email}">Send password reset</button>`;
  /* change 328: the bar reads "People › finance@northwind.co" (or the workspace it was opened
     from, 321's way back), so the band goes. Access and Activity sit left on the tab row, the
     actions right; the email and status line opens the page. */
@@ -15231,7 +15231,7 @@ function wire(){
  q("[data-ptabp]").forEach(b=>b.onclick=()=>{PERSON_TAB=b.dataset.ptabp;render()});
  q("[data-ubtab]").forEach(b=>b.onclick=()=>{UB_TAB=b.dataset.ubtab;render()}); /* change 146: Usage & billing tabs */
  q("[data-pedit]").forEach(b=>b.onclick=()=>personEdit(b.dataset.pedit));
- q("[data-preset]").forEach(b=>b.onclick=()=>{ppToast(`Reset link sent to ${b.dataset.preset}. It works for 24 hours.`,null,"reset link sent");render()});
+ q("[data-preset]").forEach(b=>b.onclick=()=>{ppToast(`Password reset link sent to ${b.dataset.preset}. It works for 24 hours.`,null,"reset link sent");render()});
  q("[data-prm]").forEach(b=>b.onclick=()=>{modal={kind:"prm",key:b.dataset.prm,to:{}};renderModal()});
  q("[data-transfer]").forEach(b=>b.onclick=()=>{if(b.disabled)return;modal={kind:"transfer"};renderModal()});
  q("[data-teamnew]").forEach(b=>b.onclick=()=>{modal={kind:"teamedit",id:null};renderModal()});
@@ -16371,10 +16371,10 @@ function pnAddHTML(p,rows){const cl=PA_ED.d.side==="client", have=rows.map(r=>r.
  return btn+`<div class="pn-pick">${L.length>WS_PICK_MAX?`<div class="inv-a2-wss">${srchI}<input type="text" data-pnaq placeholder="Search workspaces" aria-label="Search workspaces" autocomplete="off"></div>`:""}<div class="pn-pl">${L.length?L.map(c=>{const off=cl&&wsOffNew(c,0); return `<button type="button" class="pn-pr${off?" is-dis":""}" data-pnpick="${c.id}" data-k="${invEsc(wsHay(c))}"${off?" disabled":""}>${av(c,24)}<span class="pn-pn">${invEsc(c.name)}${off?`<span class="inv-a2-why">${WS_OFF_WHY}</span>`:""}</span>${c.disabled?'<span class="pop-tag">Disabled</span>':""}${PN_PLUS}</button>`}).join("")+(L.length>WS_PICK_MAX?'<p class="pn-none" hidden></p>':""):`<p class="pn-empty">In every workspace already.</p>`}</div></div>`}
 function pnSignIn(p){if(p.me) return null; if(p.invited&&!p.disabled) return {k:"resend",l:"Resend invite"};   /* vE E189 */
  const I=pnMenuItems0(p), ok=k=>I.some(x=>x[0]===k&&!x[2]);
- return p.disabled?(ok("dis")?{k:"dis",l:"Enable"}:null):(ok("reset")?{k:"reset",l:"Send reset link"}:null)}
+ return p.disabled?(ok("dis")?{k:"dis",l:"Enable"}:null):(ok("reset")?{k:"reset",l:"Send password reset"}:null)}
 function pnMenuItems(p){const I=pnMenuItems0(p), b=pnSignIn(p); return b?I.filter(x=>x[0]!==b.k):I}   /* vE E189 */
 function pnMenuItems0(p){const d=PA_ED.d, gate=!p.me&&canI("members"), I=[];
- if(!p.disabled&&!p.invited) I.push(["reset","Send reset link",""]);   /* 167: a rare action, so it waits in ⋯ */
+ if(!p.disabled&&!p.invited) I.push(["reset","Send password reset",""]);   /* vE E196: "Send reset link" read as unclear (Hitesh, 18 Dec); option B */   /* 167: a rare action, so it waits in ⋯ */
  if(personCanEdit(p)&&!p.me){
   if(d.side==="client") I.push(["side","Move to your team",""]);
   else if(!(ME().role!=="Owner"&&p.kind==="team"&&p.role==="Admin")) I.push(["side","Make a workspace user",""])}   /* change 224: an Account Admin never moves another Account Admin to a client */
@@ -16494,12 +16494,12 @@ function pnWire(L,p){const d=PA_ED.d;
   if(D.pndiscard!=null){if(typeof PN.guard==="string"){const {L,i}=pnNavAt(p), j=L.findIndex(x=>x.key===PN.guard); pnGo(PN.guard,j<i?"[data-pnprev]":"[data-pnnext]")} else pnClose(true); return}   /* vE E183: Discard also finishes a Previous or Next */
   if(D.pncancel!=null){PA_ED=pxStart(p); PN.pick=false; PN.ed=false; PN.focus=["[data-pnedit]","[data-pnclose]"]; pnPaint(); return}
   if(D.pnsave!=null){pnSave(); return}
-  if(D.pnreset!=null){ppToast(`Reset link sent to ${p.email}. It works for 24 hours.`,null,"reset link sent"); render(); return}
+  if(D.pnreset!=null){ppToast(`Password reset link sent to ${p.email}. It works for 24 hours.`,null,"reset link sent"); render(); return}
   if(D.pnresend!=null){INVITED[p.kind==="team"?"t:"+p.k:p.key]="just now"; ppToast(`Invite resent to ${p.email}.`,null); render(); return}
   if(D.pntrcancel!=null){transferCancel(); return}}}
 function pnMenuDo(p,k){const d=PA_ED.d;
  if(k==="side"){if(d.side!==p.kind) PA_ED=pxStart(p); else pxPick(p,d.side==="client"?"Member":INV_LEVEL_DEFAULT); PN.ed=PA_ED.d.side!==p.kind; PN.focus="[data-pnside0]"; pnPaint(); return}
- if(k==="reset"){ppToast(`Reset link sent to ${p.email}. It works for 24 hours.`,null,"reset link sent"); render(); return}
+ if(k==="reset"){ppToast(`Password reset link sent to ${p.email}. It works for 24 hours.`,null,"reset link sent"); render(); return}
  if(k==="dis"){if(p.disabled){modal={kind:"pconfirm",key:p.key,act:"enable",all:p.kind==="client"?pnCKeys(p.email):null}; peopleModalOk("pconfirm")} else {modal={kind:"pconfirm",key:p.key,act:"disable",px:1,all:p.kind==="client"?pnCKeys(p.email):null}; pnPaint(); renderModal()} return}   /* vE E159d: all = a workspace user's workspace keys */   /* Disable confirms first; Enable stays direct (E048) */
  if(k==="transfer"){modal={kind:"transfer"}; pnPaint(); renderModal(); return}
  if(k==="rm"){modal=p.kind==="team"?{kind:"prm",key:p.key,to:{}}:{kind:"prmw",key:p.key,ws:pnClientWs(p),to:{}}; pnPaint(); renderModal()}}
@@ -19559,7 +19559,7 @@ else if(/(^|[#&])present\b/.test(location.hash)){sOpen=true;sessShow(true);sessG
 else{el("sess").hidden=true;el("sessReopen").hidden=true;document.body.style.paddingBottom="0"}
 </script>
 <script>
-(function(){var B="02f0757";window.__B=B;document.title=(typeof brandTitle==="function"?brandTitle():"Saleshandy, version C")+", build "+B;
+(function(){var B="2fc7dee";window.__B=B;document.title=(typeof brandTitle==="function"?brandTitle():"Saleshandy, version C")+", build "+B;
  console.log("%cversion C build "+B,"background:#1D4ED8;color:#fff;padding:2px 6px;border-radius:3px");
  window.BUILD=B;})();
 </script>
