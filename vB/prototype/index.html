@@ -10609,7 +10609,7 @@ function vDash(){
      Home is the four cards and the workspaces table, full width; pacing lives on
      Billing. */
   /* change 300: the payment banner sits above the cards */
-  :dnHTML()+(()=>{const s=seqAskBanner();return s?'<div class="dn-w">'+s+'</div>':""})()+(()=>{const p=ptlBanner();return p?'<div class="dn-w dn-w--ptl">'+p+'</div>':""})()/* vB P2 portal */+(ADB_ON_WS_HIDE_HERO?"":heroCards(mine,tch,rep,items))/* vB P2 dash-final (18 Dec, Hitesh): the Workspaces page drops its three summary cards; the Dashboard carries them */+wsToolbar/* vB P2 ws-page */+'<div class="dwrap dwrap-hero dwrap-hero--full'+wqpCls()/* vB P2 wq-panel */+'">'
+  :dnHTML()+(()=>{const s=seqAskBanner();return s?'<div class="dn-w">'+s+'</div>':""})()+(ADB_ON_WS_HIDE_HERO?"":heroCards(mine,tch,rep,items))/* vB P2 dash-final (18 Dec, Hitesh): the Workspaces page drops its three summary cards; the Dashboard carries them */+wsToolbar/* vB P2 ws-page */+'<div class="dwrap dwrap-hero dwrap-hero--full'+wqpCls()/* vB P2 wq-panel */+'">'
    +wqpPanel()/* vB P2 fix12-g1 : G1-15, before the table in keyboard order; the grid keeps it in column 2 */+'<div class="dmain">'+tableCard+'</div>'/* vB P2 wq-panel */
   +'</div></div>');
 }
@@ -14230,141 +14230,6 @@ let adbR3T=0; window.addEventListener("resize",()=>{clearTimeout(adbR3T); adbR3T
 /* ═══ end vB P2 dash-r3 ═══ */
 
 
-/* ═══ vB P2 portal: bring in the 2022 Agency Portal accounts (17-connect journey O8, decision f, P1 D23) ══════════════
-   A bring-in, not a connect: the portal owner already owns and pays for these accounts, so no client approves anything.
-   One entry point (a banner on Workspaces, Account Owners only, no close: it stays while portal accounts remain), one
-   review pop-up, one button. Each brought-in account becomes a workspace with exactly the limits its portal account has
-   today, and that quota moves onto the agency's plan with it, so what is available does not change and nothing is
-   throttled. Accounts that sent in the last 30 days or have an Active sequence start ticked; the rest sit unticked at
-   the bottom and, if left, stay in the portal on their own quota, unchanged.
-   Roles follow P1 Appendix B: agency-admin to Account Admin, agency-team-leader to Account Admin on their clients,
-   agency-user to Account Member on their clients, agency-client-user to Viewer; one login per person.
-   States: #demo=busy&guide=off&connect=portal-<state> (ptlBoot), and the Demo panel's "Agency Portal accounts" group. */
-/* q = the portal subscription quota today (every metered resource), u = used this period, s30 = emails sent in the
-   last 30 days. A resource the portal gives 0 of (Dialer, Inbox placement) stays 0, true to today. */
-const PTL_Q=(e,ap,lf,v,ai)=>({sends:e,active_prospects:ap,lead_finder:lf,verification:v,ai,dialer:0,radar:0});
-const PTL_ACCTS=[   /* vB P2 portal: the six client accounts on Meridian Growth's portal */
- {id:"pk",name:"Kestrel Dental Group",email:"front@kestreldental.com",colour:"#0F766E",seq:6,mbx:12,prospects:4100,created:"14 Mar, 2023",s30:9800,
-  team:["priya","sam"],users:[["front@kestreldental.com","Workspace Viewer","Nadia Brooks"],["ops@kestreldental.com","Workspace Viewer","Owen Hale"]],
-  q:PTL_Q(15000,2500,400,500,60),u:PTL_Q(2940,1600,220,300,40),seqs:["New patient outreach","Dentist referrals","Implant leads, Q4","Practice managers","Lapsed patients","Clinic partners"]},
- {id:"ph",name:"Halden Roofing",email:"office@haldenroofing.com",colour:"#C2410C",seq:3,mbx:4,prospects:1500,created:"02 Aug, 2023",s30:4200,
-  team:["dev"],users:[["office@haldenroofing.com","Workspace Viewer","Grace Halden"]],
-  q:PTL_Q(6000,1000,150,200,20),u:PTL_Q(1260,700,90,120,10),seqs:["Commercial roofs","Property managers","Storm follow-up"]},
- {id:"po",name:"Ostara Wellness",email:"team@ostarawellness.com",colour:"#6D28D9",seq:5,mbx:8,prospects:2900,created:"19 Jan, 2024",s30:7600,
-  team:["mira","priya"],users:[["team@ostarawellness.com","Workspace Viewer","Ines Varga"]],
-  q:PTL_Q(10000,1500,250,300,40),u:PTL_Q(2280,1200,150,200,30),seqs:["Corporate wellness","HR leaders","Studio partners","Retreat bookings","Renewals"]},
- {id:"pv",name:"Corvid Analytics",email:"growth@corvid.io",colour:"#0E7490",seq:7,mbx:16,prospects:6200,created:"30 Nov, 2022",s30:12400,
-  team:["tariq"],users:[],
-  q:PTL_Q(20000,3000,600,800,100),u:PTL_Q(3720,2300,400,500,60),seqs:["Data leaders, EU","Analytics ICP test","Series B founders","Webinar follow-up","Partner intros","Win-back","RevOps heads"]},
- {id:"pj",name:"Juniper Coffee Roasters",email:"hello@junipercoffee.co",colour:"#A16207",seq:2,mbx:2,prospects:600,created:"07 Jun, 2023",s30:0,idle:true,
-  team:[],users:[["hello@junipercoffee.co","Workspace Viewer","Theo Marsh"]],
-  q:PTL_Q(5000,500,100,100,20),u:PTL_Q(0,0,0,0,0),seqs:["Cafe wholesale","Office coffee"]},   /* nothing sent in 30 days, no Active sequence */
- {id:"pl",name:"Lumen Solar",email:"sales@lumensolar.com",colour:"#B91C1C",seq:4,mbx:6,prospects:2100,created:"11 Oct, 2024",s30:3100,
-  team:["lena"],users:[["sales@lumensolar.com","Workspace Viewer","Ravi Menon"],["ops@lumensolar.com","Workspace Viewer","Ada Kim"]],
-  q:PTL_Q(5000,800,100,150,20),u:PTL_Q(930,500,60,80,10),seqs:["Homeowners, South","Installers","Commercial solar","Referral partners"]}];
-/* portal-42: 36 more, so the pop-up can be judged at 42 accounts (PRD p90). 11 of the 42 sent nothing and run nothing */
-const PTL_MORE=["Aldgate Pharmacy","Birchwood Dental","Calder Freight","Copperline Electrical","Dovetail Interiors","Elmstead Clinics","Fairhaven Hotels","Fenwick Accountants",
- "Glasshouse Studio","Granite Peak Legal","Harrow Physio","Hollis Marine","Ironbridge Motors","Juno Recruitment","Keswick Outdoor","Larkspur Florists","Linden Veterinary",
- "Marlow Brewing","Meadowgate Homes","Northgate Plumbing","Oakhurst Academy","Orchard Lane Bakery","Pebble Bay Travel","Quarry Hill Gyms","Redwing Logistics",
- "Saltmarsh Seafood","Seven Oaks Dental","Silverbirch Care","Thornbury Insurance","Tidewater Boats","Upland Coffee","Vale Optics","Westbrook Law","Willow & Pine",
- "Yarrow Health","Zephyr Cycles"];
-function ptlMore(){const r=rng("ptl42"), team=["priya","sam","dev","mira","tariq","lena","felix"], first=["Ana","Ben","Chloe","Dan","Eve","Femi","Gus","Hana","Ivo","Jade"];
- PTL_MORE.forEach((name,i)=>{const id="p"+String(i+10), dom=name.toLowerCase().replace(/&/g,"and").replace(/[^a-z]+/g,"")+".com", idle=i%4===2||i===35;
-  const e=[3000,5000,8000,10000][i%4], cu=i%3, sq=2+(i%5);
-  PTL_ACCTS.push({id,name,email:(i%2?"hello@":"team@")+dom,colour:CLIENT_PAL[i%CLIENT_PAL.length],seq:sq,mbx:2+(i%6)*2,prospects:500+i*90,
-   created:["21 Feb, 2023","09 May, 2023","16 Sep, 2023","03 Apr, 2024"][i%4],s30:idle?0:Math.round(e*(.3+r()*.4)),idle,
-   team:i%5===4?[]:[team[i%team.length]].concat(i%3===0?[team[(i+3)%team.length]]:[]),
-   users:Array.from({length:cu},(x,j)=>[(j?"ops":"owner")+"@"+dom,"Workspace Viewer",first[(i+j)%first.length]+" "+name.split(" ")[0]]),
-   q:PTL_Q(e,Math.round(e/6/100)*100,100,150,20),u:PTL_Q(idle?0:Math.round(e*.25),idle?0:Math.round(e/12/100)*100,idle?0:40,idle?0:50,idle?0:5),
-   seqs:Array.from({length:sq},(x,j)=>["Outbound","Partners","Renewals","Referrals","Events","Win-back"][j]+", "+name.split(" ")[0])})})}
-const PTL={on:false,hide:false,pick:{},done:{},pg:1,sz:25/* vB P2 fix13-state : G5-25 */};   /* vB P2 portal: on = this account has portal accounts linked; pick = the ticks a person changed; done = brought in */
-const ptlActive=a=>a.idle?0:Math.ceil(a.seq*.55);   /* growSequences' share of Active sequences; an idle account has none */
-const ptlBusy=a=>a.s30>0||ptlActive(a)>0;   /* starts ticked: a send in the last 30 days or an Active sequence */
-/* active first, then the rest, each A to Z */
-const ptlLeft=()=>PTL.on?PTL_ACCTS.filter(a=>!PTL.done[a.id]).sort((a,b)=>(ptlBusy(b)-ptlBusy(a))||a.name.localeCompare(b.name)):[];
-const ptlOn=a=>PTL.pick[a.id]!=null?PTL.pick[a.id]:ptlBusy(a);
-const ptlTicked=()=>ptlLeft().filter(ptlOn);
-const ptlAvail=()=>!asClient&&ctx==="agency"&&canAddWs()&&ptlLeft().length>0;   /* vB P2 fix-s20: the offer exists while portal accounts remain; the banner can be closed, the Add a workspace menu keeps it */
-const ptlShow=()=>ptlAvail()&&!PTL.hide;   /* Account Owners only, as Add a workspace (vE E174) */
-function ptlSeedOn(n42){if(PTL.on) return; PTL.on=true; if(n42) ptlMore()}
-function ptlBanner(){if(!ptlShow()) return ""; const n=ptlLeft().length;
- return `<div class="msg dn-req ptl-ban" role="status"><span class="dn-req-t"><strong>${f(n)} Agency Portal account${n===1?"":"s"}</strong> can become ${n===1?"a workspace":"workspaces"}.</span><button type="button" class="shd-button shd-button--secondary dn-req-go" data-ptlopen>${n===1?"Bring in account":"Bring in accounts"}</button><button type="button" class="ubtn ptl-x" data-ptlhide aria-label="Close"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg></button></div>`}
-function ptlOpen(){const L=ptlLeft(); if(!L.length) return; PTL.pick={}; PTL.q=""; PTL.pg=1; PTL.sz=25;/* vB P2 fix13-state */   /* each review starts from the default ticks */ modal={kind:"cnxportal"}; renderModal()}
-const ptlTeamFaces=a=>{const T=ppTeam(), on=r=>T.filter(t=>t.role===r&&a.team.indexOf(t.k)>-1), l=on("Member").concat(on("Admin"),T.filter(t=>t.role==="Owner")).map(t=>({ini:t.initials,disabled:t.disabled}));   /* the Workspaces list's own Your team cell: initials, Account Owners included */
- return l.length?'<span class="wsp-grp">'+wsFaces(l,AGENCY.colour).replace(/ data-pnopen="[^"]*" role="button" tabindex="0" aria-label="Open ([^"]*)"/g,' aria-label="$1"')+'</span>':'<span class="cs">–</span>'};   /* vB P2 fix2-s20 */
-const ptlVis=()=>{const q=(PTL.q||"").trim().toLowerCase(), L=ptlLeft(); return q?L.filter(a=>(a.name+" "+a.email).toLowerCase().indexOf(q)>-1):L};   /* a search box past 20 accounts */
-/* vB P2 fix13-state : G5-25, the review list pages at 25 with the shared bar (hidden at 25 or fewer); ticks live in PTL.pick, so they cross pages */
-const ptlPg=A=>{const n=Math.max(1,Math.ceil(A.length/PTL.sz)); PTL.pg=Math.min(Math.max(1,PTL.pg||1),n); return {p:PTL.pg,n,from:(PTL.pg-1)*PTL.sz,to:Math.min(A.length,PTL.pg*PTL.sz)}};
-const ptlPageRows=()=>{const A=ptlVis(), g=ptlPg(A); return A.slice(g.from,g.to)};
-function ptlModalHTML(){if(!modal||modal.kind!=="cnxportal") return "";
- const L=ptlLeft(), T=ptlTicked(), VA=ptlVis(), g=ptlPg(VA), V=VA.slice(g.from,g.to), TV=V.filter(ptlOn), all=V.length>0&&TV.length===V.length, some=TV.length>0&&!all, idle=VA.filter(a=>!ptlBusy(a)).length, pgd=VA.length>RA_SIZES[0], TA=VA.filter(ptlOn).length;/* vB P2 fix13-state */
- let divided=false;
- const rows=(V.length?V.map(a=>{const on=ptlOn(a), dv=!ptlBusy(a)&&!divided?(divided=true,`<tr class="ptl-div"><td colspan="5">Nothing sent in 30 days (${f(idle)})</td></tr>`):"";
-  return dv+`<tr><td class="ptl-ck"><input type="checkbox" class="ptl-cb" id="ptlcb-${a.id}" data-ptlpick="${a.id}"${on?" checked":""}></td>
-   <td><label class="ptl-acc" for="ptlcb-${a.id}">${av(a,32)}<span class="ptl-nm"><span class="ptl-n">${a.name}</span><span class="ptl-e">${a.email}</span></span></label></td>
-   <td data-nofocus>${ptlTeamFaces(a)}</td><td class="ar tnum">${f(a.users.length)}</td><td class="ar tnum">${f(ptlActive(a))}</td></tr>`}).join(""):`<tr class="ptl-none"><td colspan="5">No accounts match.<button type="button" class="linkbtn" data-ptlclr>Clear search</button></td></tr>`);
- const n=T.length, go=n?`Bring in ${f(n)} account${n===1?"":"s"}`:L.length===1?"Bring in account":"Bring in accounts";
- return card(L.length===1?"Bring in Agency Portal account":`Bring in Agency Portal accounts (${f(L.length)})`,`${L.length>20?`<div class="ptl-sq"><div class="search">${srchI}<input type="text" id="ptlQ" placeholder="Search accounts" aria-label="Search accounts" autocomplete="off" value="${String(PTL.q||"").replace(/&/g,"&amp;").replace(/"/g,"&quot;")}"></div><span class="ptl-tkw"><span class="ptl-tk tnum" id="ptlTk" role="status">${f(T.length)} of ${f(L.length)} ticked</span>${pgd&&TA<VA.length?`<button type="button" class="linkbtn" data-ptlevery>Select all ${f(VA.length)}</button>`:""}${pgd&&T.length?`<button type="button" class="linkbtn" data-ptlnone>Clear all</button>`:""}</span></div>`/* vB P2 fix9-portal : G5-20, the true count of ticked accounts sits on the search row, whatever the search hides */:""}<div class="ptl-tw"><table class="ptl-t">
-   <thead><tr><th class="ptl-ck"><input type="checkbox" class="ptl-cb" data-ptlall aria-label="Select all"${V.length?"":" disabled"}${all?" checked":""}${some?' data-mixed="1"':""}></th><th>Account</th><th>Your team</th><th class="ar">Workspace users</th><th class="ar">Active sequences</th></tr></thead>
-   <tbody>${rows}</tbody></table></div>${pgd?pgBar("ptl",VA.length,PTL.sz,g.p,g.n):""}`,
-  `<p class="ptl-say" id="ptlSay">${L.length===1?"The account becomes a workspace and keeps its limits. Its workspace users sign in as before, as Workspace Viewers. This can\u2019t be undone.":"Ticked accounts become workspaces and keep their limits. Their workspace users sign in as before, as Workspace Viewers. This can\u2019t be undone."/* vB P2 fix3-L4 : E028, E089 */}</p><button class="shd-button shd-button--tertiary" data-mclose>Cancel</button><button class="shd-button shd-button--primary" data-ptlgo aria-describedby="ptlSay"${!n?" disabled":""}>${go}</button>`,"ptl-m"+(L.length>20?" ptl-m--s":"")+(L.length>RA_SIZES[0]?" ptl-m--p":"")/* vB P2 fix13-state */)}
-function ptlWire(L){if(!modal||modal.kind!=="cnxportal") return;
- const all=L.querySelector("[data-ptlall]"); if(all){all.indeterminate=!!all.dataset.mixed; all.onchange=()=>{ptlPageRows().forEach(a=>{PTL.pick[a.id]=all.checked})/* vB P2 fix13-state : only this page, as Email Accounts */; ptlRe("[data-ptlall]")}}   /* vB P2 fix-s20 */
- L.querySelectorAll("[data-ptlpick]").forEach(cb=>cb.onchange=()=>{PTL.pick[cb.dataset.ptlpick]=cb.checked; ptlRe(`[data-ptlpick="${cb.dataset.ptlpick}"]`)});
- {const top=()=>{const w=L.querySelector(".ptl-tw"); if(w) w.scrollTop=0};   /* vB P2 fix13-state : G5-25 */
-  L.querySelectorAll("[data-ptlpg]").forEach(b=>b.onclick=()=>{PTL.pg=+b.dataset.ptlpg; renderModal(); const w=document.querySelector(".ptl-m .ptl-tw"); if(w) w.scrollTop=0});
-  const ev=L.querySelector("[data-ptlevery]"); if(ev) ev.onclick=()=>{ptlVis().forEach(a=>{PTL.pick[a.id]=true}); ptlRe("[data-ptlnone]")};
-  const nn=L.querySelector("[data-ptlnone]"); if(nn) nn.onclick=()=>{ptlLeft().forEach(a=>{PTL.pick[a.id]=false}); ptlRe("[data-ptlevery]")};
-  wireDD(document,"ptlSize",v=>{if(v){PTL.sz=+v; PTL.pg=1; renderModal(); const w=document.querySelector(".ptl-m .ptl-tw"); if(w) w.scrollTop=0}});
-  const gf=L.querySelector("#ptlGo"); if(gf) gf.onsubmit=e=>{e.preventDefault(); const i=L.querySelector("#ptlGoIn"), n=Number(i.value), max=Number(i.max);
-   if(!Number.isInteger(n)||n<1||n>max){i.classList.add("is-err"); return} PTL.pg=n; renderModal(); const w=document.querySelector(".ptl-m .ptl-tw"); if(w) w.scrollTop=0};
-  const gi=L.querySelector("#ptlGoIn"); if(gi) gi.oninput=()=>gi.classList.remove("is-err")}
- const go=L.querySelector("[data-ptlgo]"); if(go) go.onclick=()=>{const T=ptlTicked(); if(!T.length) return; modal=null; renderModal(); ptlBring(T); render()}}
-/* re-render in place and keep focus on the control that changed (the body keeps its scroll) */
-function ptlRe(sel){const SC=()=>document.querySelector(".ptl-m--s .ptl-tw")||document.querySelector(".ptl-m .modal-b"), b=SC(), y=b?b.scrollTop:0; renderModal(); const nb=SC(); if(nb) nb.scrollTop=y; const x=document.querySelector(".ptl-m "+sel); if(x) x.focus({preventScroll:true})}
-/* each account becomes a workspace: data, sending, people and their logins as they are; its portal quota joins the plan
-   and becomes its limits, so what is available is unchanged */
-function ptlMake(a){const c={id:a.id,name:a.name,company:a.name,email:a.email,colour:a.colour,seq:a.seq,mbx:a.mbx,prospects:a.prospects,
-  sent:a.s30,reply:a.s30?4.6:0,prev:a.s30?4.4:0,pos:a.s30?1.6:0,created:a.created/* the account's own creation date */,limitsReviewed:true,
-  users:a.users.map(u=>u.slice()),mailboxes:[],overrides:{},ptl:true};
- const base=a.email.split("@")[1].split(".")[0]; SEND_DOMAINS[c.id]=[base+"-mail.com",base+"-team.com"]; SEQ_SETS[c.id]=a.seqs.slice();
- growMailboxes(c); growSequences(c);
- if(a.idle) (c.sequences||[]).forEach(q=>{if(q.state==="Active") q.state="Paused"});   /* true to the fixture: no Active sequence */
- a.users.forEach(u=>{if(LASTSEEN[u[0]]==null) LASTSEEN[u[0]]="3 days ago"});   /* they keep their login; nobody is invited */
- CLIENTS.push(c); byId[c.id]=c;
- a.team.forEach(k=>{const p=PEOPLE[k]; if(p&&Array.isArray(p.ws)&&p.ws.indexOf(c.id)<0) p.ws.push(c.id)});
- RK.forEach(k=>{const cap=a.q[k]||0, r={res:0,cap,used:Math.min(cap,a.u[k]||0)}; if(!RES[k].unlimited) RES[k].pool+=cap; RES[k].rows[c.id]=r; syncRes(k,r)});
- PTL.done[a.id]=true; logAct(c.id,"Brought in from the Agency Portal"); return c}
-const ptlToast=T=>{const n=T.length; return n===1?`${T[0].name} is now a workspace.`:n===2?`${T[0].name} and ${T[1].name} are now workspaces.`:`${T[0].name} and ${n-1} more are now workspaces.`};   /* vB P2 fix-s20 */
-function ptlBring(T){T.forEach(ptlMake); const n=T.length;
- receipt("dash",ptlToast(T),null,`brought in ${n} Agency Portal account${n===1?"":"s"}`); renderToast()}
-document.addEventListener("click",e=>{const b=e.target.closest&&e.target.closest("[data-ptlopen]"); if(b){e.preventDefault(); ptlOpen()}
- const x=e.target.closest&&e.target.closest("[data-ptlhide]"); if(x){e.preventDefault(); PTL.hide=true; render()}});   /* vB P2 fix-s20 */
-document.addEventListener("click",e=>{const t=e.target.closest&&e.target.closest("[data-ptlclr]"); if(!t||!modal||modal.kind!=="cnxportal") return; e.preventDefault(); PTL.q=""; PTL.pg=1/* vB P2 fix13-state */; renderModal(); const i=el("ptlQ"); if(i) i.focus()});   /* vB P2 fix12-g5 : G5-24 */
-document.addEventListener("input",e=>{if(e.target.id!=="ptlQ"||!modal||modal.kind!=="cnxportal") return; const v=e.target.value; PTL.q=v; PTL.pg=1/* vB P2 fix13-state */; renderModal(); const i=el("ptlQ"); if(i){i.focus(); i.setSelectionRange(v.length,v.length)}});   /* vB P2 fix-s20 */
-/* ── review states ── */
-const PTL_STATES=[["portal-banner","Banner on Workspaces"],["portal-review","Review: idle account unticked at the bottom"],["portal-untick","Review, one more unticked"],
- ["portal-42","Review with 42 accounts"],["portal-done","Five brought in, banner for the idle one"],["portal-partial","Four in, banner for the rest"],
- ["portal-limits","Usage & limits after"],["portal-record","A brought-in workspace's Members"],["portal-client","The account's view after"],["portal-admin","As an Account Admin: no banner"]];
-function ptlSeed(s){if(!/^portal-/.test(s)) return; ptlSeedOn(s==="portal-42");
- if(s==="portal-untick") PTL.pick.pv=false;
- const was=ACT_ON; ACT_ON=true;   /* Activity is off while states seed; the brought-in line is part of this state */   /* vB P2 fix2-s20 */
- try{if(["portal-done","portal-limits","portal-record","portal-client"].indexOf(s)>-1) PTL_ACCTS.filter(ptlBusy).forEach(ptlMake);
- if(s==="portal-partial") PTL_ACCTS.filter(a=>a.id!=="pj"&&a.id!=="pv").forEach(ptlMake)}finally{ACT_ON=was}}
-function ptlGo(s){const ag=()=>{CLIENT_SESSION=false; ACTING_EMAIL=null; asClient=false; ctx="agency"; inMod=null; modal=null};
- if(s==="portal-banner"||s==="portal-done"||s==="portal-partial"){ag(); view=homeView()}
- if(s==="portal-admin"){ag(); me_="priya"; view=homeView()}
- if(s==="portal-review"||s==="portal-untick"||s==="portal-42"){ag(); view=homeView(); modal={kind:"cnxportal"}; setTimeout(renderModal,0)}
- if(s==="portal-done"){const T=PTL_ACCTS.filter(ptlBusy).sort((x,y)=>x.name.localeCompare(y.name)); receipt("dash",ptlToast(T),null,"brought in"); setTimeout(renderToast,0)}
- if(s==="portal-limits"){ag(); view={name:"limits"}}
- if(s==="portal-record"){ag(); view={name:"record",id:"pk"}; tab="members"}
- if(s==="portal-client"){const c=byId.pk; if(!c) return; ctx=c.id; asClient=true; PREVIEW=false; CLIENT_SESSION=true; ACTING_EMAIL=c.users[0][0]; openProspect=null; openSeq=null; openReply=null; view={name:"clients"};
-  const mods=roleSet(actingRole(c)).mods, first=CLIENT_MODULES.find(m=>mods.indexOf(m[0])>-1); cView=first?first[0]:"settings"}}
-function ptlBoot(){const s=CNX_HS; if(!PTL_STATES.some(x=>x[0]===s)) return; if(!!HASHX.route&&!/^(connect|demo)=/.test(HASHX.route)) return; ptlGo(s)}
-const ptlDemoHTML=()=>`<div class="dp-g"><div class="dp-t">Agency Portal accounts</div><div class="cnx-dp">${PTL_STATES.map(([k,l])=>`<button type="button" class="shd-button shd-button--tertiary shd-button--sm" data-ptldp="${k}">${l}</button>`).join("")}</div></div>`;
-const ptlDemoWire=P=>P.querySelectorAll("[data-ptldp]").forEach(b=>b.onclick=e=>{e.stopPropagation(); location.hash="demo=busy&guide=off&connect="+b.dataset.ptldp+wslQ(); location.reload()});   /* a state seeds fixtures, so it reloads */
-/* ═══ end vB P2 portal ═══ */
-
 /* ═══ vB P2 settings: production's Admin Settings page, at two levels ═══════════════════════════════
    Markup and numbers follow saleshandy-webui b447345: admin-settings.tsx L977-L1433, admin-setting-toggle.tsx,
    admin-setting-section.tsx and _admin-setting-section.scss, smart-reverification-settings.tsx and its scss,
@@ -15078,7 +14943,7 @@ const eaDemoWire=P=>P.querySelectorAll("[data-eadp]").forEach(b=>b.onclick=e=>{e
    Phase 2 scope (Hitesh, 3 Dec 2026): "Work item – things need admin attention". Every item comes from a rule vB
    already has, nothing new: the bell (dnItems, cnxpBell), Usage & limits' own thresholds (usageNeed, as dashNeeds
    reads them), the client's credit asks (CNXP.asks), a Collaborator's new email
-   account (COLLAB_NOTES) and the Agency Portal bring-in (ptlShow). Computed on every render, never stored: an item
+   account (COLLAB_NOTES). Computed on every render, never stored: an item
    leaves when its cause is fixed. No dismiss, no snooze. Each button lands through the screen that owns the fix. */
 const WQ_SOON=21;   /* vB P2 dec11-wq-roles W4: a task due within 21 days sits in This week */
 const WQ_GRP=[["Stopped or paused","is-bad"],["Runs out soon","is-warn"],["Workspace asks",""]];   /* vB P2 fix2-s02 */
@@ -15136,8 +15001,7 @@ function wqItems(){if(asClient) return []; const out=[], add=o=>out.push(o);
  myWorkspaces().filter(wqLive).forEach(c=>[["suspended",a=>`Warm-up suspended for ${a} due to high bounce rate.`,n=>`${f(n)} email accounts suspended from warm-up due to high bounce rate.`],["stopped",a=>`Warm-up stopped for ${a} because of technical issues.`,n=>`Warm-up stopped for ${f(n)} email accounts because of technical issues.`]].forEach(([k,one,many])=>{const L=wqWarmOf(c,k);
   if(L.length>3) add({t:0,ws:c,txt:many(L.length),btn:"Open warm-up",aria:"open warm-up for "+f(L.length)+" email accounts",go:`warm|${c.id}|`});
   else L.forEach(a=>add({t:0,ws:c,txt:one(a),btn:"Open warm-up",aria:"open warm-up for "+a,go:`warm|${c.id}|${a}`}))}));
- /* decisions: a client's ask for credits (the launch ask is gone, W9). D2: a Collaborator's email account is a bell event (dnItems) and the
-    Agency Portal accounts stay on the Workspaces banner (ptlBanner); neither is a row */
+ /* decisions: a client's ask for credits (the launch ask is gone, W9). D2: a Collaborator's email account is a bell event (dnItems), not a row */
  if(canI("limits")) CNXP.asks.forEach(a=>{const c=byId[a.ws]; if(!c||c.disabled/* vB P2 fix12-g1 : G1-34 */||myClients().indexOf(c)<0||cnxpOnClient(c)/* vB P2 fix21-source : a client plan buys its own credits */) return;
   add({t:2,ws:c,txt:a.sent?`${cnxEsc(a.by)} asked ${wqOn(a.sent)} for ${f(a.n)} ${RES[a.k].label}.`:`${cnxEsc(a.by)} asks for ${f(a.n)} ${RES[a.k].label}.`,btn:"Review ask"/* vB P2 fix2-s02: it opens the ask, with Decline and Raise limit */,aria:"review ask for "+dnRes(a.k),go:"cnx|cred|"+c.id,ask:{k:a.k,n:a.n}/* vB P2 panel-a2: the panel shows that workspace's used of limit and Available for this resource */})});
  /* vB P2 w9: the launch ask is gone (Hitesh, 15 Dec); a draft has no ask, so no task is built from a sequence */
@@ -15435,7 +15299,7 @@ document.addEventListener("keydown",e=>{const W=WQB, root=document.getElementByI
 /* ═══ end vB P2 wq-board ═══ */
 /* review states: #demo=busy&guide=off&connect=<state> */
 const WQ_STATES=[["wq","Work queue: as the Account Owner"],["wq-all","Work queue: every item type"],["wq-kids","Work queue: several accounts to fix"/* vB P2 wq-list-3 */],["wq-pay","Work queue: payment failed"],["wq-admin","Work queue: as an Account Admin"],["wq-pay-admin","Work queue: payment failed, as an Account Admin"],["wq-new","Work queue: a workspace with no limits yet"],["wq-asked","Work queue: asked to renew today"],["wq-asked-1","Work queue: asked to renew 1 day ago"],["wq-asked-3","Work queue: asked to renew 3 days ago"],["wq-bell","Work queue: Notifications"],["wq-empty","Work queue: nothing to do"],["wq-open","Work queue: a task open"],["wq-area","Work queue: Email accounts picked"],["wq-mine","Work queue: Mine"],["wq-search","Work queue: a client typed"],["wq-assign","Work queue: assign menu open"],["wq-member","Work queue: an Account Member has no Admin Panel"]];
-function wqSeedAll(){if(typeof ptlSeedOn==="function") ptlSeedOn(false);
+function wqSeedAll(){
  const hl=typeof cnxpHL==="function"?cnxpHL():null;
  if(hl){if(!hl.cnOwn.lapsed) cnxpLapse(hl,"ended")}   /* vB P2 fix21-source : Harbourview stays on Client's plan, paused; the ask comes from Ashgrove on Your plan */
  {let ag=cnxOwnList().find(x=>/ashgrove/.test(x.email)); if(!ag){ag=cnxMake(cnxSend("owner@ashgrove.co")); CNX.notes.shift()} cnxpSeedPool(ag); if(!CNXP.asks.some(x=>x.ws===ag.id)) CNXP.asks.push({ws:ag.id,k:"lead_finder",n:200,by:cnxpWho(ag),sent:TODAY_D})}
@@ -15648,7 +15512,6 @@ const ACT_RULES=[
  [/^Asked (.+?) to (renew .+|upgrade to .+?)(?: for .+)?$/,m=>["ask_sent",{who:m[1],what:m[2]}]],
  [/^Workspace (created|enabled|disabled|deleted|restored)/,m=>["ws_"+m[1],{}]],
  [/^Details edited$/,()=>["ws_edited",{}]],
- [/^Brought in from the Agency Portal$/,()=>["ws_note",{t:"was brought in from the Agency Portal"}]],
  /* vB P2 disconnect-all : a created workspace's disconnect request, from sent to accepted */
  [/^Sent a request to disconnect (.+) to (\S+)$/,m=>["ws_req",{t:`A request to disconnect ${m[1]} was sent to ${m[2]}`}]],
  [/^Sent the request to disconnect (.+) again$/,m=>["ws_req",{t:`The request to disconnect ${m[1]} was sent again`}]],
@@ -20598,9 +20461,8 @@ function cnxAddOpen(btn,onNew,side,kb){if(kb==null) kb=!window.event||window.eve
  if(CNX.menu&&CNX.menu.at===btn){cnxMenuClose(true); return} cnxMenuClose();
  const blk=addBlock(), m=document.createElement("div"); m.id="cnxAddMenu"; m.className="menu cnx-addm"; m.setAttribute("role","menu"); m.setAttribute("aria-label","Add a workspace");
  m.innerHTML=`<button type="button" class="menu-i" role="menuitem" data-cnxnew${blk?" disabled":""}><span class="menu-l">New workspace</span></button>`
-  +`<button type="button" class="menu-i" role="menuitem" data-cnxexist${blk?" disabled":""}><span class="menu-l">Connect an existing Saleshandy account</span></button>`
-  +(ptlAvail()?`<button type="button" class="menu-i" role="menuitem" data-ptlopen><span class="menu-l">${ptlLeft().length===1?"Agency Portal account":`Agency Portal accounts (${ptlLeft().length})`}</span></button>`:"");   /* vB P2 fix-s20 */
- document.body.appendChild(m); {const pm=m.querySelector("[data-ptlopen]"); if(pm) pm.addEventListener("click",()=>cnxMenuClose())} CNX.menu={at:btn,onNew}; btn.setAttribute("aria-expanded","true");
+  +`<button type="button" class="menu-i" role="menuitem" data-cnxexist${blk?" disabled":""}><span class="menu-l">Connect an existing Saleshandy account</span></button>`;
+ document.body.appendChild(m); CNX.menu={at:btn,onNew}; btn.setAttribute("aria-expanded","true");
  const R=btn.getBoundingClientRect(), vw=document.documentElement.clientWidth, vh=document.documentElement.clientHeight; if(side!=="beside") m.style.minWidth=Math.round(R.width)+"px";   /* vB P2 fix-s01 : menu 1 */
  const W=m.offsetWidth, H=m.offsetHeight;
  let top, left;
@@ -20690,7 +20552,6 @@ const CNX_HINT='<p class="nc-limsay cnx-hint" id="cnxHint">'+CNX_STEPS_LINK+'</p
 function cnxSteps(){return `To connect your Saleshandy account to ${AGENCY.name}:\n1. Sign in as the Account Owner.\n2. Go to Settings › Admin Settings › Security. Your Account ID is in the SSO table.\n3. Send me your Account ID. I'll send you a request to approve.\n\nOr send me the Account Owner's email and I'll send the request there.`}   /* vB P2 fix25-accountid : production shows Account ID at components/settings/components/admin-settings/admin-settings.tsx:614, Security section, Account Owner only */
 function cnxModalHTML(){
  if(modal.kind==="cnxpi") return piModalHTML();   /* vB P2 roles-twins-2 item 6 */
- {const h=ptlModalHTML(); if(h) return h}   /* vB P2 portal */
  {const h=cnxpModalHTML(); if(h) return h}   /* vB P2 paidby-edges */
  {const h=dxModalHTML(); if(h) return h}   /* vB P2 disconnect-all */
  if(modal.kind==="cnxplan") return cnxPlanHTML();
@@ -20711,7 +20572,6 @@ function cnxModalHTML(){
  return ""}
 function cnxStepsWire(L){const b=L.querySelector("[data-cnxsteps]"); if(b) b.onclick=()=>{try{navigator.clipboard&&navigator.clipboard.writeText(cnxSteps()).catch(()=>{})}catch(e){} receipt("dash","Steps copied. Send them to the Account Owner.",null,"copied the connect steps"); renderToast()}}   /* vB P2 hint */
 function cnxModalWire(L){
- ptlWire(L);   /* vB P2 portal */
  dxModalWire(L);   /* vB P2 disconnect-all */
  piWire(L);   /* vB P2 roles-twins-2 item 6 */
  {const inp=L.querySelector("#cnxEmail"), ok=L.querySelector("[data-cnxsend]");
@@ -21052,7 +20912,7 @@ const cnxHashPart=parts=>CNX_HS&&!parts.some(p=>/^connect=/.test(p||""))?["conne
     client-start, notagency, pastdue. vB P2 no-paid-by: the paidby, client-sent, client-asked, client-pay and after states are gone */
 const CNX_HS=((decodeURIComponent(location.hash).match(/(?:^|[#&])connect=([\w-]+)/)||[])[1]||"").replace(/^plan-both$/,"plan-pool");/* vB P2 fix21-source : the old two-source link lands on Your plan */
 const CNX_OWN=["own","record","disconnect","limits","billing","plan-own","plan-pool","plan-pool-b","plan-pool-c","plan-pool-ended","plan-pool-ul","plan-pool-b-ul","plan-pool-c-ul","plan-pool-ended-ul","usrc-v1","usrc-v2","usrc-v3","usrc-v3a","usrc-v3c","usrc-v4","usrc-v5","usrc-v5-failed","usrc-v6","usrc-v7","usrc-v7-only","usrc-v8","usrc-v8-theirs","usrc-v9","usrc-v10","lt-s1","lt-s2","lt-s3","lt-s3a","lt-s3c","lt-ended","lt-failed","lt-ended-pool","lt-disabled","lt-unl","lt-unl-theirs","lt-credits","lt-pending","lt-bought","lt-bought-pool","lt-free"];/* vB P2 usage-sources *//* vB P2 two-source *//* vB P2 fix10-demo : the record state seed, no credits story */
-function cnxSeed(){const s=CNX_HS; if(!s) return; const nw=byId.nw, ca=nw&&cnxCAs(nw)[0]; apSeed(s);   /* vB P2 apiset */ cnxpSeed(s);   /* vB P2 paidby-edges */ ptlSeed(s);   /* vB P2 portal */
+function cnxSeed(){const s=CNX_HS; if(!s) return; const nw=byId.nw, ca=nw&&cnxCAs(nw)[0]; apSeed(s);   /* vB P2 apiset */ cnxpSeed(s);   /* vB P2 paidby-edges */
  if(s==="sent"||s==="approve") cnxSend("owner@harbourview.legal");
  if(CNX_OWN.indexOf(s)>-1) cnxMake(cnxSend("owner@harbourview.legal")), CNX.notes.length=0;
  if(s==="declined") cnxDecline(cnxSend("owner@harbourview.legal"));
@@ -21531,7 +21391,7 @@ let demoOpen=false, demoVA=null;
 const DEMO_SCN=[["fresh","No workspaces yet"],["busy","Limits running out"],["calm","Nothing wrong"],["crisis","Payment failed"],["many","120 workspaces"]];   /* vE E021; fix5-demo: plain names */
 /* fix5-demo: the starting points. Each one is a review state's own hash, so it is a fresh load like any shared link.
    Every other state stays reachable by its hash and is shown on the canvas. */
-const DEMO_GO=[["","Workspaces"],["request","Connect an existing account"],["approve","Account Owner's approval page"],["agency-access","Account access page"/* vB P2 roles-twins: no repeated word */],["plan-own","Workspace on its own plan"],["plan-pool","Workspace on your plan"],["plan-new","Created workspace on its own plan"],["lapsed","Their plan has ended"],["ho-panel","Hand over a person's work"],["portal-banner","Bring in Agency Portal accounts"]];
+const DEMO_GO=[["","Workspaces"],["request","Connect an existing account"],["approve","Account Owner's approval page"],["agency-access","Account access page"/* vB P2 roles-twins: no repeated word */],["plan-own","Workspace on its own plan"],["plan-pool","Workspace on your plan"],["plan-new","Created workspace on its own plan"],["lapsed","Their plan has ended"],["ho-panel","Hand over a person's work"]];
 const DEMO_CANVAS="https://claude.ai/artifact/Cpm7nJrhhsLB8XzbcqDt1P";
 function demoGoTo(k){demoOpen=false; const h="demo=busy&guide=off"+(k?"&connect="+k:"")+wslQ(); if(location.hash==="#"+h){location.reload(); return} location.hash=h; location.reload()}
 const DEMO_SHORT={fresh:"Fresh account",busy:"Busy",calm:"Calm",crisis:"Crisis",many:"Many workspaces"};
@@ -22495,7 +22355,6 @@ window.addEventListener("hashchange",()=>{if(SH_SKIP) return; location.reload()}
  acBoot();   /* vB P2 acct */
  dashBoot();   /* vB P2 dashboard */
  adbBoot();   /* vB P2 dash-r2 */
- ptlBoot();   /* vB P2 portal */
  p2sBoot();   /* vB P2 settings */
  eaBoot();   /* vB P2 email-accounts */
  wqBoot();   /* vB P2 work-queue */
@@ -29672,7 +29531,6 @@ document.addEventListener("click",e=>{const b=e.target.closest&&e.target.closest
 (function(){let q=0;
  const SEL=".u-tip[data-uwtip],.wsp-grp[data-uwtip],.wsp-f,.hero-v.u-tip,.pp-chip--more.u-tip";
  const run=()=>{q=0; document.querySelectorAll(SEL).forEach(e=>{
-   if(e.closest("[data-nofocus]")) return;   /* vB P2 fix2-s20 */
    if(e.hasAttribute("tabindex")||e.closest("button,a,[tabindex]")&&e.closest("button,a,[tabindex]")!==e&&e.matches(".u-tip")) return;
    if(e.tagName==="BUTTON"||e.tagName==="A") return;
    e.setAttribute("tabindex","0");
@@ -29772,62 +29630,7 @@ document.addEventListener("click",e=>{const b=e.target.closest&&e.target.closest
 .bell-pop:focus{outline:none}
 /* vB P2 ws-table-ve css end */
 
-/* vB P2 portal: the bring-in pop-up (no refusal state: limits arrive with their quota). Table type and rules as Usage & limits (.ul-t, production's current table), checkbox as
-   production's (.rp-cb), width as the 686px wide modal family (.modal.ac, .modal.inv-b) */
-.modal.ptl-m{width:min(686px,94vw)}
-.modal.ptl-m .modal-b{padding:0;max-height:min(60vh,520px)}
-.ptl-t{width:100%;border-collapse:collapse;table-layout:fixed}
-.ptl-t th{text-align:left;height:46px;font-size:12px;line-height:16px;font-weight:600;color:#4B5563;background:#fff;padding:0 12px;border-bottom:1px solid var(--gray-13);white-space:nowrap;position:sticky;top:0;z-index:1}
-.ptl-t td{text-align:left;padding:12px;vertical-align:middle;font-size:14px;line-height:20px;font-weight:500;color:#1F2937;border-bottom:1px solid var(--gray-13)}
-.ptl-t tbody tr:last-child td{border-bottom:0}
-.ptl-t th.ar,.ptl-t td.ar{text-align:right}
-.ptl-t th:last-child,.ptl-t td:last-child{padding-right:24px}
-.ptl-t .ptl-ck{width:40px;padding:0 0 0 24px;box-sizing:content-box}
-.ptl-t th:nth-child(2){width:auto}.ptl-t th:nth-child(3){width:128px}.ptl-t th:nth-child(4){width:100px}.ptl-t th:nth-child(5){width:144px}
-/* vB P2 review-connect */   /* an unticked row keeps full contrast: it can still be ticked */
-.ptl-acc{display:flex;gap:12px;align-items:center;min-width:0;cursor:pointer;margin:0}
-.ptl-acc>.avatar{flex:none}
-.ptl-nm{display:flex;flex-direction:column;min-width:0}
-.ptl-n,.ptl-e{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.ptl-n{font-size:14px;line-height:20px;font-weight:500;color:inherit}
-.ptl-e{font-size:12px;line-height:20px;font-weight:400;color:#4B5563}
-input.ptl-cb{appearance:none;-webkit-appearance:none;box-sizing:border-box;width:16px;height:16px;min-width:16px;margin:0;padding:0;border:1px solid #9CA3AF;border-radius:2px;background:#fff;cursor:pointer;vertical-align:middle;display:block}
-input.ptl-cb:checked{border-color:#1D4ED8;background:#1D4ED8 url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M4 8.2l2.6 2.6L12 5.4' fill='none' stroke='%23fff' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") center/16px no-repeat}
-input.ptl-cb:indeterminate{border-color:#1D4ED8;background:#1D4ED8 url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M4.5 8h7' fill='none' stroke='%23fff' stroke-width='2' stroke-linecap='round'/%3E%3C/svg%3E") center/16px no-repeat}
-input.ptl-cb:focus-visible{outline:2px solid #1D4ED8;outline-offset:2px}
-.ptl-say{margin:0 auto 0 0;font-size:13px;line-height:20px;color:#6B7280;min-width:0}
-.dn-w .ptl-ban{margin:0}
-/* vB P2 fix-s20 */
-.dn-w.dn-w--ptl{padding:0 24px 20px}   /* the page's 20px step above and below the banner */
-.msg.dn-req.ptl-ban{background:#F9FAFB;border:1px solid var(--gray-13);font-size:14px;line-height:20px;padding:8px 8px 8px 16px}   /* an offer, not a "needs you": grey, no icon */
-.ptl-ban .dn-req-go{font-size:14px;line-height:20px;font-weight:500}
-.ptl-ban .ptl-x{flex:none;margin:0;color:#4B5563}
-/* vB P2 fix2-s20 */
-.msg.dn-req.ptl-ban .ptl-x svg{color:inherit}   /* '.msg.dn-req svg' made the close glyph blue */
-.ptl-sq .search{height:32px;background:#fff;width:320px;max-width:100%}   /* the page's own search field (.ws-ch .search): 32px, white, 320px */
-.modal.ptl-m--s .modal-b{display:flex;flex-direction:column;height:min(60vh,520px);overflow:hidden}   /* search shown: the list area never changes height, the search never scrolls away */
-.modal.ptl-m--s .ptl-sq{flex:none}
-.modal.ptl-m--s .ptl-tw{flex:1 1 auto;min-height:0;overflow:auto}
 .modal[role="dialog"][tabindex="-1"]:focus{outline:none}   /* the dialog takes focus on open without drawing a ring */
-.ptl-t td.ar,.ptl-t th.ar{text-align:left}   /* numbers sit as in Usage & limits (production's table) */
-.ptl-t tr.ptl-div td{padding:8px 24px 8px 24px;font-size:12px;line-height:16px;font-weight:600;color:#4B5563;background:#F9FAFB}
-.modal.ptl-m .modal-f{flex-wrap:wrap;row-gap:12px}
-.modal.ptl-m .ptl-say{flex:0 0 100%;margin:0;font-size:14px;line-height:20px;color:#4B5563}
-.modal.ptl-m [data-ptlgo]{min-width:176px}
-.modal.ptl-m .modal-h>.ubtn{margin-right:-9px}   /* the glyph's edge on the table's right edge */
-.ptl-sq{padding:12px 24px;border-bottom:1px solid var(--gray-13)}
-/* vB P2 fix9-portal : G5-20, ticked count on the search row, right-aligned, 14px as the table's cells */
-.ptl-sq{display:flex;align-items:center;justify-content:space-between;gap:16px}
-.ptl-sq .ptl-tk{flex:none;font-size:14px;line-height:20px;font-weight:500;color:#4B5563;white-space:nowrap}
-/* vB P2 fix13-state : G5-25, the count with Select all and Clear all beside it; the shared pager closes the list like the Workspaces card's */
-.ptl-tkw{display:flex;align-items:center;gap:16px;flex:none}
-.modal.ptl-m.ptl-m--p{width:min(960px,94vw)}   /* the shared bar needs the room it has on the pages */
-.modal.ptl-m--p .ra-pg{white-space:nowrap}
-.modal.ptl-m--s .ra-pg{flex:none;margin:0;border:0;border-top:1px solid #d1d5db;border-radius:0;box-shadow:none}
-.ptl-t tr.ptl-none td{text-align:center;color:#4B5563}
-/* vB P2 fix12-g5 : G5-22 names and emails wrap inside the Account column (E071) */
-.ptl-n,.ptl-e{overflow:visible;text-overflow:clip;white-space:normal;overflow-wrap:anywhere}
-.ptl-t tr.ptl-none .linkbtn{font-size:14px;line-height:20px;margin-left:4px}
 /* vB P2 fix12-g5 : G5-14 a long URL breaks anywhere inside the delete dialog */
 .apov-dlg .axe6{overflow-wrap:anywhere;word-break:break-all}
 /* vB P2 fix12-g5 : G5-08 production's Load More under the deliveries (my-4 = 16px above and below) */
@@ -30063,8 +29866,6 @@ div[style*="calc(100vh - 13.5rem)"]:has([data-utpvp]){height:auto!important;max-
 .apx .ax37 .ax3g,.apx .ax6y .ax3k{color:#4B5563!important}
 .ac-ms{color:#4B5563}
 .rmt-r.is-off .rmt-who,.rmt-r.is-off .rmt-role,.rmt-t tr.rmt-r.is-off td,.rmt-t tr.rmt-r.is-off td *{color:#4B5563}
-/* the Agency Portal dialogs' close cross sits where every dialog's does (E094) */
-.modal.ptl-m .modal-h>.ubtn{margin-right:-6px}
 /* Connect a client's account: the steps link keeps one height and a clear gap under the error (E150, E151) */
 .cnx-hint .linkbtn{padding:3px 0;margin:-3px 0}.cnx-hint .linkbtn::after{display:none}
 .cnx-m .cnx-err [data-cnxsteps]{margin-top:2px}
