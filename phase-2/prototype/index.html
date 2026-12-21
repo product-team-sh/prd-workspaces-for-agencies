@@ -4223,7 +4223,7 @@ function emptyHTML(ill,t,s,act,sm){return '<div class="empty'+(sm?' empty--sm':'
 const noneHTML=(t,clear)=>emptyHTML(ILL.search(),t,clear||"","",true);
 const nrNum=n=>typeof n==="number"&&isFinite(n)?f(n)+" "+n:"";
 const nrTags=h=>String(h).replace(/<[^>]+>/g," ").replace(/&amp;/g,"&");
-function wsHomeHay(c){const P=wsPeopleOf(c), st=c.deletedOn?"Deleted":wsStatus(c), sub=c.deletedOn?c.deletedOn+", 30 days to restore":st==="Disabled"?"since "+(c.disabledOn||TODAY_D):st==="Paused"?(cnxpBornWait(c)?"waiting for a plan":cnxpStopped(c)?"plan ended":"emails used up"):"";/* vB P2 fix14-pay : the reason is never the agency payment */
+function wsHomeHay(c){const P=wsPeopleOf(c), st=c.deletedOn?"Deleted":wsStatusP1(c)/* vB P2 status-p1 */, sub=c.deletedOn?c.deletedOn+", 30 days to restore":st==="Disabled"?"since "+(c.disabledOn||TODAY_D):st==="Paused"?(cnxpBornWait(c)?"waiting for a plan":cnxpStopped(c)?"plan ended":"emails used up"):"";/* vB P2 fix14-pay : the reason is never the agency payment */
  return [c.name,c.site,c.email,st,sub].concat(P.client.reduce((a,x)=>a.concat([x.label,x.name]),[]),P.team.reduce((a,x)=>a.concat([x.label,x.email]),[])).filter(x=>x&&x!=="–").join(" ").toLowerCase()}
 function wsHomeMatch(c,q){q=String(q||"").trim().toLowerCase(); return !q||wsHomeHay(c).indexOf(q)>-1}
 /* Clear search in any picker or menu: empty the nearest search box and let its own input handler repaint */
@@ -5612,7 +5612,7 @@ const wscLabel=k=>(WSC_ALL.find(x=>x[0]===k)||[k,k])[1];
 function wscSave(){const s=wscStore(); s[me_]=WSC_ON.slice(); try{localStorage.setItem(WSC_KEY,JSON.stringify(s))}catch(e){}}
 function wscList(){return WSC_ALL.filter(x=>wscOn(x[0])&&(x[0]!=="opened"||E186.v==="D"))}
 function wscCols(){const L=wscList(), sum=L.reduce((t,x)=>t+((WSC_W[x[0]]||[0,0])[1]),0);
- return L.map(([k,l])=>{const W=WSC_W[k]; return [k,l,k==="acts"?"width:216px":k==="name"||!W?"":"--wsw:max("+W[0]+"px,(100cqw - 216px)*"+(W[1]/sum).toFixed(5)+")",WSC_TIP[k]]})}
+ return L.map(([k,l])=>{const W=WSC_W[k]; return [k,l,k==="acts"?"width:216px":k==="name"||!W?"":"--wsw:max("+W[0]+"px,(100cqw - 216px)*"+(W[1]/sum).toFixed(5)+")",wspTip(WSC_TIP[k])]})}   /* vB P2 ws-period: the tip names the chosen period */
 Object.defineProperty(HS_COLS,"ws",{get:wscCols,configurable:true,enumerable:true});
 const wscMinW=()=>wscList().reduce((t,x)=>t+(x[0]==="acts"?216:(WSC_W[x[0]]||[0])[0]),0);
 /* the figures: the Dashboard's own (adbAn): Analytics' rows (acData, rpData) for Last 7 Days, so Emails sent, Contacted and Replied here are
@@ -5620,11 +5620,32 @@ const wscMinW=()=>wscList().reduce((t,x)=>t+(x[0]==="acts"?216:(WSC_W[x[0]]||[0]
    series (rpSeries), as that series' share of every row. Calls made and LinkedIn steps are adbAn's channel share (the workspace's calls
    and steps times this period's share of its emails); Calls connected is the Dialer connect rate CALL_W already holds (wk7). Read once per render */
 let WSC_M=null;
+/* ═══ vB P2 ws-period (22 Dec 2026, Hitesh picked option A, "best, push this change"): the figures' period is a dropdown after the
+   filters, built as they are (dd wsf, dd-trig). One choice: Last 7 days (default) or Last 30 days; the closed label is the ticked
+   option's words. The menu's foot line says what the change compares with. Saved per person, as the columns. */
+const WSP_KEY="vB.wsPer.v1", WSP_OPT=[["l7","Last 7 days"],["l30","Last 30 days"]];
+let WSP_OPEN=false;
+function wspStore(){try{return JSON.parse(localStorage.getItem(WSP_KEY)||"{}")||{}}catch(e){return {}}}
+function wscPer(){return wspStore()[me_]==="l30"?"l30":"l7"}
+function wscPerSet(v){const s=wspStore(); s[me_]=v==="l30"?"l30":"l7"; try{localStorage.setItem(WSP_KEY,JSON.stringify(s))}catch(e){} WSC_M=null}
+const wspTip=t=>!t||wscPer()==="l7"?t:t.replace(/last 7 days/g,"last 30 days").replace(/Last 7 days/g,"Last 30 days").replace(/previous 7 days/g,"previous 30 days");
+const WSP_CK='<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3.5 8.5l3 3 6-7"/></svg>';
+function wspDD(){const p=wscPer(), l=WSP_OPT.find(x=>x[0]===p)[1];
+ return '<div class="dd wsf wsp'+(WSP_OPEN?' is-open':'')+'"><button type="button" class="dd-trig" id="wspBtn" aria-haspopup="menu" aria-expanded="'+WSP_OPEN+'" aria-label="Period: '+l+'"><span class="dd-val">'+l+'</span>'+WSF_CHEV+'</button>'
+  +(WSP_OPEN?'<div class="dd-menu wsp-m" role="menu" aria-label="Period">'+WSP_OPT.map(([k,t])=>'<button type="button" role="menuitemradio" aria-checked="'+(k===p)+'" class="dd-opt'+(k===p?' is-sel':'')+'" data-wsper="'+k+'"><span class="dd-lbl">'+t+'</span>'+(k===p?WSP_CK:'')+'</button>').join("")
+   +'<p class="wsp-note">Change is from the period just before</p></div>':'')+'</div>'}
+function wspClose(focus){if(!WSP_OPEN) return; WSP_OPEN=false; render(); if(focus){const t=document.getElementById("wspBtn"); if(t) t.focus({preventScroll:true})}}
+document.addEventListener("mousedown",e=>{if(WSP_OPEN&&!(e.target.closest&&e.target.closest(".wsp"))) wspClose(false)},true);
+document.addEventListener("keydown",e=>{if(WSP_OPEN&&e.key==="Escape"){e.stopPropagation(); wspClose(true)}},true);
+document.addEventListener("click",e=>{const t=e.target.closest&&e.target.closest("#wspBtn, [data-wsper]"); if(!t) return; e.preventDefault();
+ if(t.id==="wspBtn"){WSP_OPEN=!WSP_OPEN; render(); if(WSP_OPEN){const o=document.querySelector('[data-wsper][aria-checked="true"]'); if(o) o.focus({preventScroll:true})} return}
+ wscPerSet(t.dataset.wsper); WSP_OPEN=false; render(); const b=document.getElementById("wspBtn"); if(b) b.focus({preventScroll:true})});
+/* vB P2 ws-period end */
 function wscMet(c){
  if(!WSC_M){WSC_M={}; const keep=RP, alt=RP_ALT;
-  try{RP={tab:"seq",view:"prospect",pct:false,gran:"daily",count:"relative",first:false,date:"l7",dd:null,seqOff:{},seqDraft:null,seqQ:"",hide:{},sort:{},open:{},colOff:{},acct:true,wsOff:{},wsDraft:null,wsQ:""};
+  try{RP={tab:"seq",view:"prospect",pct:false,gran:"daily",count:"relative",first:false,date:wscPer()/* vB P2 ws-period: was "l7" */,dd:null,seqOff:{},seqDraft:null,seqQ:"",hide:{},sort:{},open:{},colOff:{},acct:true,wsOff:{},wsDraft:null,wsQ:""};
    acData(AC_ACCT).per.forEach(({w,D})=>{const s=k=>rpSum(D.rows,k), all=rpSeqAll(w), ser=rpSeries(w,all), T=ser.reduce((t,x)=>t+x.contacted,0),
-     kp=T?ser.slice(-14,-7).reduce((t,x)=>t+x.contacted,0)/T:0, p=k=>all.reduce((t,r)=>t+Math.round((r[k]||0)*kp),0);
+     kp=T&&wscPer()==="l7"/* vB P2 ws-period: Last 30 days has no earlier period in the demo series, so no change, as the Dashboard */?ser.slice(-14,-7).reduce((t,x)=>t+x.contacted,0)/T:0, p=k=>all.reduce((t,r)=>t+Math.round((r[k]||0)*kp),0);
     const ch=chanOf(w), cr=(CALL_W[w.id]||[0,0])[1]||0, sh=w.sent?s("sent")/w.sent:0, shp=w.sent?p("sent")/w.sent:0, ca=Math.round((ch.call||0)*sh), cp=Math.round((ch.call||0)*shp);
     WSC_M[w.id]={now:{pa:s("prospects"),sent:s("sent"),ct:s("contacted"),rp:s("replied"),bn:s("bounced"),calls:ca,conn:Math.round(ca*cr/100),li:Math.round((ch.li||0)*sh)},
      prev:{pa:p("prospects"),sent:p("sent"),ct:p("contacted"),rp:p("replied"),bn:p("bounced"),calls:cp,conn:Math.round(cp*cr/100),li:Math.round((ch.li||0)*shp)}}})}
@@ -5683,7 +5704,7 @@ function hsVal(k,c){
  if(k==="opened") return e186OpenedVal(c);   /* vE E186 */
  /* vB P2 ws-table-ve */   /* no results sort keys */
  /* vB P2 no-paid-by: no Paid by sort key */ /* vB P2 rebase-e196 */
- if(k==="status"){if(c.deletedOn) return 3; const s=wsStatus(c); return s==="Active"?0:s==="Paused"?1:2}   /* change 359: New is Active. vE E021: Active, Paused, Disabled, reversible */
+ if(k==="status"){if(c.deletedOn) return 3; const s=wsStatusP1(c)/* vB P2 status-p1 */; return s==="Active"?0:s==="Paused"?1:2}   /* change 359: New is Active. vE E021: Active, Paused, Disabled, reversible */
  if(WSC_NUM.indexOf(k)>-1) return wscVal(c,k);   /* vB P2 ws-cols */
  if(k==="client"||k==="team"){if(k==="client"&&c.own) return null; const P=wsPeopleOf(c); return (k==="client"?P.client:P.team).length}   /* change 346, vE E029: the team list already holds the Owners */
  return null}
@@ -10586,6 +10607,7 @@ function vDash(){
  const wsToolbar='<div class="ws-tb ws-ch">'   /* vE E100: no card title; the page itself is Workspaces */
   +'<div class="search">'+srchI+'<input type="text" id="cliSearch" placeholder="Search workspaces" aria-label="Search workspaces" value="'+cliQ.replace(/"/g,"&quot;")+'"></div>'
   +wsfBar()   /* vE E021 */
+  +wspDD()   /* vB P2 ws-period */
   +'<span class="c-a">'+/* vB P2 ws-table-ve: Phase 1's toolbar */(canAddWs()&&!addBlock()/* vB P2 fix-s01 : no disabled button while payment has failed */?''+(addBlock()?'<span class="add-tipw" tabindex="0" data-tip="'+addBlock()+'">':'')/* vB P2 fix-s07: pastdue-paid 4 */+'<button class="shd-button shd-button--primary" id="dashAdd"'+(addBlock()&&wqpOn()?' title="'+addBlock()+'"':'')/* vB P2 review2-admin-home */+(cnxCanConnect()?' data-cnxadd aria-haspopup="menu" aria-expanded="false"':'')+''+(addBlock()?' disabled aria-describedby="addwhy"':'')+'>'+ADD_I+'Add a workspace'+cnxAddLbl()/* vB P2 foundation: H2 */+'</button>'+(addBlock()?'</span>':''):'')+'</span></div>';   /* vE E174 */
  const tableCard='<div class="card ws-card">'
   +wsfChips()
@@ -12328,12 +12350,16 @@ const wsEmailsUsedUp=c=>{const r=RES.sends&&RES.sends.rows[c.id]; return !!r&&(r
    shows Active, Paused or Disabled; a workspace with nothing sent yet is enabled, so Active (Paused if payment failed) */
 const wsStatus=c=>{const s=wsShownState(c); return s==="New"?(cnxpStopped(c)||cnxpBornWait(c)/* vB P2 fix8-planend */?"Paused":"Active"):s};/* vB P2 final-11dec : C11, a workspace waiting for its first plan sends nothing *//* vB P2 fix14-pay : no payment clause */
 /* colour only means "needs you": grey for the states, amber for Paused */
+/* vB P2 status-p1 (21 Dec 2026, Hitesh: "Status column - don't change anything between phase 1 and 2"): the Workspaces and Usage & limits
+   tables, their Status filter, sort and search read Phase 1's status: Active or Disabled (Paused only on a failed payment, which pauses nothing
+   in Phase 2). Why a workspace stopped sending stays on the Dashboard, the Work queue and the record (wsStatus) */
+const wsStatusP1=c=>{const s=wsState(c); return s==="New"?"Active":s};
 function wsStateDot(s){return s==="Paused"?"#D97706":"var(--gray-11)"}
 /* vE E100: Disabled reads in the same grey as Active; only Deleted is dimmed */
 function wsStatusCell(c){
  if(c.deletedOn) return '<td><span class="ws-stat is-off">Deleted</span><span class="cs stackb">'+c.deletedOn+', 30 days to restore</span></td>';   /* vE E075 fix 3 */
- const t=wsStatus(c), gp=false/* vB P2 fix14-pay : payment pauses nothing */, sub=t==="Paused"?(cnxpBornWait(c)?"waiting for a plan":cnxpO(c)&&cnxpO(c).lapsed&&cnxpStopped(c)?cnxpWhy(c)/* vB P2 polish-connect P3 : the reason, as the record header says it */:c.cnOwn||cnxpOnClient(c)/* vB P2 fix8-planend */?"":((RES.sends.rows[c.id]||{}).cap>0?"emails used up":"no email limit")/* vB P2 fix9-wq */):"";/* vB P2 fix4-B */   /* vE E100: Disabled carries no date */
- if(c.dx) return '<td><span class="ws-stat'+(t==="Paused"&&!gp?' is-need':' is-calm')+'">'+t+'</span><span class="cs stackb dx-wait">Disconnect requested</span></td>';   /* vB P2 disconnect-all : the true status stays; one line says it is waiting for the new Owner */
+ const t=wsStatusP1(c), gp=false/* vB P2 fix14-pay : payment pauses nothing */, sub="";   /* vB P2 status-p1: no reason line; was the Paused reasons (emails used up, no email limit, waiting for a plan, plan ended) */
+ /* vB P2 status-p1: was a 'Disconnect requested' line under the status (vB P2 disconnect-all) */   /* vB P2 disconnect-all : the true status stays; one line says it is waiting for the new Owner */
  return '<td><span class="ws-stat'+(t==="Paused"&&!gp?' is-need':' is-calm')+'">'+t+'</span>'+(sub?'<span class="cs stackb">'+sub+'</span>':'')+'</td>'}
 const HP_TITLE={usage:"Usage",mbx:"Email accounts",seq:"Sequences",pa:"Prospects added",sent:"Emails sent",bounce:"Bounce rate",rep:"Email reply rate",leads:"Leads revealed"};
 const HP_MOD={usage:["limits","Limits"],mbx:["accounts","Email Accounts"],seq:["sequences","Sequences"],pa:["sequences","Sequences"],sent:["sequences","Sequences"],bounce:["sequences","Sequences"],rep:["inbox","Unified Inbox"],leads:["leads","Lead Finder"]};
@@ -14012,7 +14038,7 @@ function adbPage(){if(!adbOk()) return vDash();
 /* ── every figure is a door: the page that owns it, filtered where that page has the filter ── */
 function adbGo(key){const [k,a,b]=String(key).split("|");
  ctx="agency"; asClient=false; inMod=null; openSeq=null; openProspect=null; openReply=null; modal=null;
- if(k==="ws"){cliQ=""; wsfReset(); HSORT.ws=b==="rep"&&wscOn("rep")?{col:"rep",dir:1}:null/* vB P2 ws-cols: the Workspaces card opens the page lowest Reply rate first, as the card lists them */; PAGE.clients=1; if(a) WSF.status=[a]; view={name:"dash"}}
+ if(k==="ws"){cliQ=""; wsfReset(); wscPerSet(ADB.per)/* vB P2 ws-period: the page opens on the card's period */; HSORT.ws=b==="rep"&&wscOn("rep")?{col:"rep",dir:1}:null/* vB P2 ws-cols: the Workspaces card opens the page lowest Reply rate first, as the card lists them */; PAGE.clients=1; if(a) WSF.status=[a]; view={name:"dash"}}
  else if(k==="users"){PP.q=""; PP.ws="all"; PP.role="all"; PP.menu=null; PP.tab=a==="team"||a==="clients"?a:"all"; PP.inv=a==="inv"; view={name:"people"}}
  else if(k==="mail"){eaReset(); if(a) EA.f.st=[a]; if(b) EA.f.ws=b.split(",").filter(id=>byId[id]); view={name:"mail"}}
  else if(k==="an"){view={name:"analytics"}; acSwap(true); RP.date=ADB.per; RP.dd=null; if(a==="email") RP.view="email"/* vB P2 dash-deliv: the Email view, which draws Bounced */}
@@ -21086,7 +21112,7 @@ const wsfCliOpts=()=>{const m={}; CLIENTS.filter(c=>!c.own&&!c.deletedOn).forEac
 const wsfOpts=k=>k==="team"?wsfTeamOpts():k==="client"?wsfCliOpts():k==="status"&&!canI("destructive")?WSF_DEF[0][2].filter(o=>o[0]!=="Deleted"):WSF_DEF.concat([WSF_USAGE]).find(d=>d[0]===k)[2];   /* vE E025: Usage lives outside Home's list */
 const wsfCli=c=>c.own?[]:wsPeopleOf(c).client.map(x=>String(x.name).toLowerCase());   /* vE E138: the emails of its workspace users */
 function wsfPass(c){
- if(WSF.status.length&&WSF.status.indexOf(c.deletedOn?"Deleted":wsStatus(c))<0) return false;   /* vE E075 fix 3 */
+ if(WSF.status.length&&WSF.status.indexOf(c.deletedOn?"Deleted":wsStatusP1(c)/* vB P2 status-p1 */)<0) return false;   /* vE E075 fix 3 */
  if(WSF.usage.length&&WSF.usage.indexOf(wsfUse(c))<0) return false;
  if(WSF.team.length){const T=wsPeopleOf(c).team.map(x=>x.key); if(!WSF.team.some(k=>T.indexOf(k)>-1)) return false}
  if(WSF.client.length){const v=wsfCli(c); if(!WSF.client.some(k=>v.indexOf(k)>-1)) return false}
@@ -21268,7 +21294,7 @@ const ulfOn=()=>ULF_DEF.some(([k])=>ULF[k].length);
    Unlimited has no percentage and matches no range. Saved figures, so a row never leaves the list while its limit is typed. */
 const ulfUse=(k,c)=>{const r=RES[k].rows[c.id]; if(!r||isUnl(k)) return null; const T=ulsTot(k,c,true); if(T.unl||T.none) return null; const p=T.cap>0?ulPct(T.used,T.cap):(T.used>0?100:0);/* vB P2 usage-sources : the row's figure in all */
  return p>=100?"r100":p>=USE_BAND.red?"r86":p>=USE_BAND.yellow?"r51":"r0"};
-const ulfPass=(k,c)=>(!ULF.status.length||ULF.status.indexOf(wsStatus(c))>-1)&&(!ULF.usage.length||ULF.usage.indexOf(ulfUse(k,c))>-1);
+const ulfPass=(k,c)=>(!ULF.status.length||ULF.status.indexOf(wsStatusP1(c)/* vB P2 status-p1 */)>-1)&&(!ULF.usage.length||ULF.usage.indexOf(ulfUse(k,c))>-1);
 /* the sort reads what the cells show: the workspace name, used, and the saved limit; Unlimited has no limit to sort */
 const ulfVal=k=>(col,c)=>{const T=ulsTot(k,c,true); return col==="pace"?ulrPaceV(k,c):col==="name"?String(c.name):col==="used"?T.used:T.unl||T.none?null:T.cap};/* vB P2 usage-sources : the row's figure in all */
 /* vE E041 fix 8: search and filters only past 8 workspaces (E021's picker rule); at 8 or fewer none of them applies */
@@ -30204,6 +30230,9 @@ body:has(#demoPill:not([hidden])) .wqb:not(:has(.t-quiet--page)) .wq-body{paddin
    .dwrap's own top padding). The card ends where it did: the toolbar's 64px leave the card and 32px come off the table's scroll height (100vh - 208px). */
 .ws-tb{display:flex;align-items:center;flex-wrap:wrap;gap:8px;row-gap:12px;padding:0 24px}
 .ws-tb .c-a{margin-left:auto;flex:none}
+/* vB P2 ws-period: the period dropdown, the filters' trigger; its menu is wider than the trigger and ends in one grey line */
+.wsp .dd-menu{right:auto;width:max-content;min-width:240px;padding:4px 0}.wsp-m .dd-opt{width:100%;border:0;background:none;text-align:left;font-family:inherit}.wsp-m .dd-opt.is-sel{background:#EFF6FF;color:#1D4ED8}.wsp-m .dd-opt:focus-visible{outline:2px solid #1D4ED8;outline-offset:-2px}
+.wsp-note{margin:4px 0 0;padding:8px 16px 6px;white-space:nowrap;border-top:1px solid #F3F4F6;font-size:12px;line-height:16px;color:#6B7280}
 .ws-card .tscroll{max-height:calc(100vh - 208px)}
 /* vB P2 polish-workspaces P1: the table ran 54px short of the page, so its last row was cut while the page under the card stayed empty.
    It now ends 32px above the window: 122px above it (50 header, 20, 32 toolbar, 20), 32 below, less the filter chips (64) and the pager
