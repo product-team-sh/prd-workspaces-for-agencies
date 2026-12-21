@@ -2507,7 +2507,7 @@ const CLIENTS=[
  {id:"al",name:"Alloy & Co.",company:"Alloy & Co.",email:"marcus@alloyco.com",colour:"#C2410C",
   seq:5,mbx:31,prospects:5980,sent:24100,reply:8.1,prev:7.8,pos:3.4,created:"21 Jul, 2026",limitsReviewed:true,
   users:[["marcus@alloyco.com","Workspace Admin"],["sales@alloyco.com","Workspace Collaborator"],["finance@alloyco.com","Workspace Viewer"]],overrides:{priority:"Balanced Sending",dupes:"Off"},   /* vE E169 (d): a Viewer in Alloy */
-  mailboxes:[["m@alloy-outbound.com","Healthy",100,"agency"],["sales@alloy-outbound.com","Healthy",100,"agency"],["desk@mg-growth.com","Healthy",90,"agency"]/* vB P2 dec11-billing : E1, DEMO DATA, also connected in Meridian Growth's own workspace */]}, /* vB P2 rebase-e196 */
+  mailboxes:[["m@alloy-outbound.com","Healthy",100,"agency"],["sales@alloy-outbound.com","Healthy",100,"agency"]/* vB P2 one-ea : desk@mg-growth.com is in Meridian Growth's own workspace only */]}, /* vB P2 rebase-e196 */
  {id:"bl",name:"Brightline SaaS",company:"Brightline",email:"ceo@brightline.app",colour:"#6D28D9",
   seq:3,mbx:9,prospects:900,sent:6400,reply:3.1,prev:5.9,pos:0.7,created:"14 Aug, 2026",limitsReviewed:true,
   users:[["ceo@brightline.app","Workspace Viewer"]],overrides:{},
@@ -3657,7 +3657,7 @@ function renderRail(){
      administration included, so there is nothing account-level left for it to
      mean here. */
   ?[["Overview",["adb"/* vB P2 dash-r2 */,"dash","queue"]],   /* vB P2 work-queue : the Work queue leaves Coming soon, under Workspaces */
-    ["Account",["people","limits","billing","whitelabel","mail","analytics","apiint","activity"/* vB P2 activity */]],   /* vE E065 */   /* vB P2 acct: API & Integrations leaves Coming soon */   /* vB P2 email-accounts: Email Accounts leaves Coming soon, in production's order (nav-items.ts: email accounts before Analytics) */
+    ["Account",["mail","analytics","people","limits","billing","apiint","activity","whitelabel"]/* vB P2 mm21 rail : Order A (21 Dec): daily pages first (Email Accounts, Analytics), then Users, Usage & limits, Billing, API & Webhooks, Activity, Whitelabel last; was people, limits, billing, whitelabel, mail, analytics, apiint, activity */],   /* vE E065 */   /* vB P2 acct: API & Integrations leaves Coming soon */   /* vB P2 email-accounts: Email Accounts leaves Coming soon, in production's order (nav-items.ts: email accounts before Analytics) */
     /* 28 Sep 2026, Hitesh: API & Integrations on the admin panel is phase 2 as
        well. Inside each workspace the existing section stays as it is today. */
     ["Coming soon",["inbox","task","tmpl"]]]   /* vB P2 work-queue */   /* vB P2 acct */   /* vB P2 email-accounts */
@@ -3855,7 +3855,11 @@ const ubName=()=>{const c=asClient&&ctx!=="agency"?byId[ctx]:null; return c&&!(c
 const inModLabel=()=>(inMod==="usage"?ubName():IN_LBL[inMod])||(AGY_MOD[inMod]?AGY_MOD[inMod][0]:"Sequences");
 /* the client's Usage screen from the agency's side: the table the client reads, with the agency's
    actions in the tab row */
+let MM21_LENS=false;   /* vB P2 mm21 #4 : true while your own people's view of a client's own plan is drawn */
 function agencyUsage(c){
+ /* vB P2 mm21 #4 : on Their own plan your Account Owners and Admins see the Workspace Owner's own Usage & billing (its plan, Renew Plan, Update Card,
+    Upgrade, Add More Credits) and can do its billing; nothing of yours (Change limits, your plan's Upgrade Plan) shows there */
+ if(!asClient&&!c.own&&!c.deletedOn&&cnxpOnClient(c)&&canI("billing")&&cnxpOwnEm(c)){const a0=asClient, e0=ACTING_EMAIL; asClient=true; ACTING_EMAIL=cnxpOwnEm(c); MM21_LENS=true; try{return agencyUsage(c)}finally{asClient=a0; ACTING_EMAIL=e0; MM21_LENS=false}}
  /* change 118, 5 Oct 2026: the agency opening a workspace's Usage module saw the
     pre-117 allocation table while the client saw the status page. Same rows, same
     status line, in the agency's words. The own workspace reads in the first person
@@ -4393,9 +4397,10 @@ function e166Chrome(){
  const L=e166Line(own); if(!L) return;
  const warn=`<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3"/><path d="M12 9v4"/><path d="M12 17h.01"/></svg>`;
  const owners=Object.values(PEOPLE).filter(p=>p.role==="Owner"&&!p.disabled&&!p.invited).map(p=>p.email);
- const upg=asClient&&inC&&!c.cnOwn&&cnxpOnClient(c)&&!c.own&&cnxpBillMe(c)/* vB P2 dec11-billing : C4 *//* vB P2 fix5-D */, mailL=(asClient&&inC&&actingRole(c)==="Workspace Admin")?"Ask "+AGENCY.name:"Contact Owner";   /* vB P2 fix2-s21: a Client Admin knows the agency by name, the same words as the Usage page's ask */
- const mail=`<a class="e166-cta" href="mailto:${owners.concat(asClient&&inC&&actingRole(c)!=="Workspace Admin"?(c.users||[]).filter(u=>u[1]==="Workspace Admin").map(u=>u[0]):[]).join(",")}?subject=${encodeURIComponent((inC?c.name+": ":"")+E166_TXT[L.i][0])}">${mailL}</a>`;
- const cta=inC?(!asClient&&canI("limits")?`<button type="button" class="e166-cta" ${c.own?`data-e166al="${L.k}"`:`data-culim="${c.id}|${L.k}"`}>Raise limit</button>`:upg?`<button type="button" class="e166-cta" data-e166buy="${c.id}">Upgrade Now</button>`:mail)   /* vE E169: a workspace role only loses the action */ /* vB P2 rebase-e196 */
+ const theirs=inC&&!!c&&!c.own&&cnxpOnClient(c);   /* vB P2 mm21 #4 : on Their own plan the client pays, so the pill is production's own prompt: Upgrade Now for whoever can do its billing (the Workspace Owner, and your Account Owners and Admins), Contact Owner for anyone else; never "Ask [agency]" */
+ const upg=inC&&theirs&&(asClient?cnxpBillMe(c):canI("billing"))/* vB P2 dec11-billing : C4 *//* vB P2 mm21 #4 : connected workspaces too, and your own people */, mailL=(asClient&&inC&&!theirs&&actingRole(c)==="Workspace Admin")?"Ask "+AGENCY.name:"Contact Owner";   /* vB P2 fix2-s21: a Client Admin knows the agency by name, the same words as the Usage page's ask */
+ const mail=`<a class="e166-cta" href="mailto:${(asClient&&theirs&&cnxpOwnEm(c)?[cnxpOwnEm(c)]/* vB P2 mm21 #4 : their plan's Owner */:owners.concat(asClient&&inC&&actingRole(c)!=="Workspace Admin"?(c.users||[]).filter(u=>u[1]==="Workspace Admin").map(u=>u[0]):[])).join(",")}?subject=${encodeURIComponent((inC?c.name+": ":"")+E166_TXT[L.i][0])}">${mailL}</a>`;
+ const cta=inC?(upg?`<button type="button" class="e166-cta" data-e166buy="${c.id}">Upgrade Now</button>`/* vB P2 mm21 #4 */:!asClient&&canI("limits")&&!theirs?`<button type="button" class="e166-cta" ${c.own?`data-e166al="${L.k}"`:`data-culim="${c.id}|${L.k}"`}>Raise limit</button>`:mail)   /* vE E169: a workspace role only loses the action */ /* vB P2 rebase-e196 */
    :(canI("billing")?`<button type="button" class="e166-cta" data-e166up>Upgrade Now</button>`:mail);
  util.insertAdjacentHTML("afterbegin",`<div class="e166-lim" id="e166Lim" role="status">${warn}<span class="e166-t u-tip" tabindex="0" data-uwtip="${(cta===mail?E166_NOUP[L.i]+" "+mailL+" to raise it.":E166_TXT[L.i][1]).replace(/"/g,"&quot;")}" aria-label="${E166_TXT[L.i][0]}">${E166_TXT[L.i][0]}</span>${cta}</div>`)}
 document.addEventListener("click",e=>{const bb=e.target.closest&&e.target.closest("[data-e166buy]"); if(bb){const c=byId[bb.dataset.e166buy]; if(c) cnxpCheckout(c,"upgrade"); return}   /* vB P2 usage-connected */
@@ -5807,7 +5812,7 @@ function recAccessRows(c){
  const cr=CLIENT_ROLES, tr={Owner:0,Admin:1,Member:2};
  rows.forEach((x,i)=>{if(x.kind==="client") x.em=(c.users[i]||[])[0]||""});
  if(cnxpOwnEm(c)) rows.forEach(x=>{if(x.kind==="client"&&cnxpIsOwner(c,x.em)/* vB P2 dec11-billing : C3 */) x.role="Workspace Owner"/* vB P2 roles-twins item 2: a connected account's Owner keeps the Owner role */});   /* vB P2 connect-edges: C6; vB P2 fix-s10 : one of the six role names */
- rows.sort((a,b)=>(a.kind==="client"?0:1)-(b.kind==="client"?0:1)||(a.kind==="client"?cr.indexOf(a.role)-cr.indexOf(b.role)||a.em.localeCompare(b.em):tr[a.r]-tr[b.r]||a.nm.localeCompare(b.nm)));
+ rows.sort((a,b)=>(a.kind==="client"?1:0)-(b.kind==="client"?1:0)/* vB P2 mm21 #7 : Your team first, the Members tab's order (C8) */||(a.kind==="client"?cr.indexOf(a.role)-cr.indexOf(b.role)||a.em.localeCompare(b.em):tr[a.r]-tr[b.r]||a.nm.localeCompare(b.nm)));
  return rows;
 }
 /* change 245 (Hitesh, 13 Oct 2026: "access panel it streches beyond limits and usage"):
@@ -5832,7 +5837,7 @@ function recLimitsCard(c,ro){
      (UW_NEAR, the Dashboard's needs-you line), red only when used up; whole percents, and never "100%" before it is */
   const out=r.cap>0&&r.used>=r.cap, pw=r.cap>0?(out?100:Math.min(99,Math.round(r.used/r.cap*100))):0;
   const noLim=!!c.cnOwn&&!cnxpOnClient(c)&&r.cap<=0&&!(r.used>0), overL=!!c.cnOwn&&!cnxpOnClient(c)&&r.cap>0&&r.used>r.cap; /* vB P2 fix12-g2 : G2-51 */
-  return apuItem(R.label,r.used,r.cap,{cls:"rc-apu",whole:pw,u:noLim?"No limit set":overL?f(r.cap)+" of "+f(r.cap)+" <span>(100% used)</span>":null/* vB P2 fix21-source : one source, no suffix *//* vB P2 r6: a 0 limit with nothing used reads as a dash, as on the Limits tab */,barHTML:noLim?"<span></span>":pbar(r.cap>0?Math.min(100,r.used/r.cap*100):0,useCol(r.used,r.cap))/* vB P2 fix-s07: record 8 */,noRem:1})   /* vB P2 fix3-O5: a 0 limit with nothing used reads 0 of 0, as the Limits tab */   /* change 297 (audit P1-9) */}).join("");
+  return apuItem(R.label,r.used,r.cap,{cls:"rc-apu",whole:pw,u:noLim?"No limit set":overL?f(r.cap)+" of "+f(r.cap)+" <span>(100% used)</span>":null/* vB P2 fix21-source : one source, no suffix *//* vB P2 r6: a 0 limit with nothing used reads as a dash, as on the Limits tab */,barHTML:noLim?"<span></span>":pbar(r.cap>0?Math.min(100,r.used/r.cap*100):0,cnxpOnClient(c)?UL3_GREY:useCol(r.used,r.cap))/* vB P2 mm21 #11 : Their own plan draws grey bars, as its Limits tab; Your plan keeps green, amber, red *//* vB P2 fix-s07: record 8 */,noRem:1})   /* vB P2 fix3-O5: a 0 limit with nothing used reads 0 of 0, as the Limits tab */   /* change 297 (audit P1-9) */}).join("");
  /* vE E072: a deleted workspace has no limits (they went to Available), so its card says only what it used */
  if(c.deletedOn) return `<div class="panel rc-card"><div class="panel-h"><span class="panel-t">Limits</span></div><div class="panel-b"><div class="apu-col">${recDelRows(c)}</div></div></div>`;
  /* change E002: no limits yet is said as such, never as six empty bars */
@@ -6567,11 +6572,11 @@ function rmPerson(r,link){const em=rmEsc(r.email);
 const rmTypeCell=(ty,t)=>ty?`<td><span class="rmt-type">${t}</span></td>`:"";
 function rmClientRow(c,r,ed,link,ty){
  let edWas=false; const cnxOwn=c.cnOwn&&String(r.email).toLowerCase()===String(c.cnOwn.owner).toLowerCase(), cnxOwnU=c.cnOwn&&(cnxOwn||(cnxAcct(c.cnOwn.owner).users||[]).some(u=>String(u[0]).toLowerCase()===String(r.email).toLowerCase()))/* vB P2 fix3-L2 : E007 */;
- if(cnxOwnU){if(cnxOwn) r=Object.assign({},r,{role:"Workspace Owner"/* vB P2 roles-twins item 2 */}); edWas=ed; ed=false}
+ if(cnxOwn){r=Object.assign({},r,{role:"Workspace Owner"/* vB P2 roles-twins item 2 */}); edWas=ed; ed=false}/* vB P2 mm21 #2 : only the Workspace Owner's row is held back, as in any workspace (D48 rewritten 21 Dec); the connected account's other people get the full menu (cnxOwnU kept for reference) */
  if(!c.cnOwn&&cnxpIsOwner(c,r.email)){r=Object.assign({},r,{role:"Workspace Owner"}); edWas=ed; ed=false}/* vB P2 dec11-billing : C3, the Owner changes only with the Limits from switch */   /* vB P2 fix-shared */ /* vB P2 fix2-s07 */   /* vB P2 connect-edges: C6, the client's Owner can't be removed or changed */
  const only=(c.users||[]).length===1;
- const items=ed?[r.off?null:["access","Edit access"],c.cnOwn?null:["move","Move to another workspace"],r.isInv?["resend","Resend invite"]:null,c.cnOwn?null:[r.off?"enable":"disable",r.off?"Enable":"Disable"],
-  ["remove","Remove from "+c.name,only?`Only user here. Disable the workspace instead.`:""]].filter(Boolean):edWas?[["people","View access"]].concat(!cnxOwn&&!r.off?[["access","Change role"]]:[],!cnxOwn&&r.isInv?[["resend","Resend invite"]]:[])/* vB P2 fix4-C : item 2, never Disable, Move or Remove */ /* vB P2 fix2-s07: members 2, 3 */:[];
+ const items=ed?[r.off?null:["access","Edit access"],c.cnOwn?null:["move","Move to another workspace"]/* vB P2 mm21 #2 : kept out: Move and Disable are absent for every member of a connected workspace (spec 2.1; D66) */,r.isInv?["resend","Resend invite"]:null,c.cnOwn?null:[r.off?"enable":"disable",r.off?"Enable":"Disable"]/* vB P2 mm21 #2 : kept out: Move and Disable are absent for every member of a connected workspace, the client's own included (spec 2.1) */,
+  ["remove","Remove from "+c.name,only?`Only user here. Disable the workspace instead.`:""]].filter(Boolean):edWas?[["people","View access"]].concat(!cnxOwn&&!r.off?[["access","Change role"]]:[],!cnxOwn&&r.isInv?[["resend","Resend invite"]]:[])/* vB P2 fix4-C : item 2, never Disable, Move or Remove *//* vB P2 mm21 #2 : only the connected account's Owner keeps View access alone: the Owner of the account is never changed, disabled or removed from it (C6) */ /* vB P2 fix2-s07: members 2, 3 */:[];
  return `<tr class="rmt-r${r.off||c.disabled?" is-off":""}" data-rmrow="${rmEsc(r.key)}"><td>${rmPerson(r,link)}</td>${rmTypeCell(ty,"Workspace user")}
   <td>${rmRoleCell(c,r,ed&&!r.off)}</td><td>${rmStat(c,r)}</td>${rmMenuCell(r,items)}</tr>`; /* vB P2 rebase-e196 */
 }
@@ -7058,7 +7063,7 @@ function rlRowHTML(k,c,gate){const R=RES[k], unl=!!R.unlimited, r=R.rows[c.id]; 
  /* vB P2 fix3-O5: a zero figure is written 0 and 0%, never a dash (a dash means no score or not applicable) */
  if(/&ndash;/.test(last)){gauge='<span class="rlt-nov">&ndash;</span>'; last=""}/* vB P2 fix2-s11: one dash style, at the Usage column's left edge */
  return `<tr class="${cls}" id="rlim-${k}" data-rl="${k}"${unl?` data-unl="${k}"`:""}><td class="rlt-c1"><div class="ulr-ws"><span class="rlt-rn${lvl?" is-nosub":""}"><span class="ulr-nm">${R.label}</span>${lvl?"":`<span class="sub rlt-rnsub">${sub}</span>`}</span></div></td>`
-  +`<td class="ulr-ur rlt-c2"><span class="ulr-num">${used}</span></td><td class="ulr-cl">${lim}</td><td class="ulr-gc">${gauge}</td><td class="ulr-pc">${last}</td><td class="rlt-rnc">${zero||rn==="&ndash;"?'<span class="rlt-dash">&ndash;</span>':rn}</td>${rltCro(c)?`<td class="rlt-ac">${rltAsk(c)&&!unl&&!gate&&!zero&&ulrLv(c,eu,ec)===2?(CNXP_KS.indexOf(k)>-1?`<button type="button" class="linkbtn" data-cnxpbuyk="${c.id}|${k}" aria-haspopup="dialog">Add More Credits</button>${""/* vB P2 polish-calls C4: "Add More Credits", Billing's own name for buying credits */}`:(k==="sends"||k==="active_prospects")?(cnxpBillMe(c)?`<button type="button" class="linkbtn" data-e166buy="${c.id}">Upgrade Now</button>`:"")/* vB P2 dec11-billing : C4 *//* vB P2 fix5-D */:`<a class="linkbtn" href="mailto:${Object.values(PEOPLE).filter(p=>p.role==="Owner"&&!p.disabled&&!p.invited).map(p=>p.email).join(",")}?subject=${encodeURIComponent(c.name+": "+R.label+" are used up")}">Ask ${cnxEsc(AGENCY.name)}</a>`)/* vB P2 fix4-D */:""}</td>`:""}</tr>`}/* vB P2 fix-s11 */   /* vB P2 fix3-O5: the client roles share one column set (E159) */
+  +`<td class="ulr-ur rlt-c2"><span class="ulr-num">${used}</span></td><td class="ulr-cl">${lim}</td><td class="ulr-gc">${gauge}</td><td class="ulr-pc">${last}</td><td class="rlt-rnc">${zero||rn==="&ndash;"?'<span class="rlt-dash">&ndash;</span>':rn}</td>${rltCro(c)?`<td class="rlt-ac">${rltAsk(c)&&!unl&&!gate&&!zero&&ulrLv(c,eu,ec)===2?(CNXP_KS.indexOf(k)>-1?`<button type="button" class="linkbtn" data-cnxpbuyk="${c.id}|${k}" aria-haspopup="dialog">Add More Credits</button>${""/* vB P2 polish-calls C4: "Add More Credits", Billing's own name for buying credits */}`:(k==="sends"||k==="active_prospects")?(cnxpBillMe(c)?`<button type="button" class="linkbtn" data-e166buy="${c.id}">Upgrade Now</button>`:"")/* vB P2 dec11-billing : C4 *//* vB P2 fix5-D */:"")/* vB P2 fix4-D *//* vB P2 mm21 #4 : this cell shows only on Their own plan, where there is no "Ask [agency]"; nothing to buy for this row */:""}</td>`:""}</tr>`}/* vB P2 fix-s11 */   /* vB P2 fix3-O5: the client roles share one column set (E159) */
 /* vE E191 (16 Dec 2026, Hitesh: "this table looks very bad, rethink this" ... "D looks good, let's build this"; "view here should be the same"):
    both Limits tabs (Usage & billing inside a workspace, and the workspace record) are one table in production's table style
    (webui ui/table): Resource with production's icon | Used ("24,100 of 25,000") | Usage | Renewal. Usage is a grey % up to 85,
@@ -7092,7 +7097,7 @@ const osTheirs=c=>!!c&&!asClient&&!RLT_RO&&!c.own&&!c.deletedOn&&cnxpOnClient(c)
 function os1Row(k,c){const R=RES[k], unl=!!R.unlimited, r=R.rows[c.id]; if(unl&&!unlHas(c.id)) return ""; if(!unl&&!r) return "";
  const O=cnxpO(c), S=cnxpSrcOf(c)[k]||null, dead=!!O.lapsed||cnxpNoPlan(c), lvl=R.kind==="level", cap=dead||!S?0:S.cap, used=S?S.used:unl?unlUsed(k,c.id):0, dash='<span class="e191-dash">&ndash;</span>';
  const usedH=cap>0&&cap!==Infinity?`<span class="e191-u">${f(used)} <span class="e191-q">of</span> ${f(cap)}</span>`:f(used);
- const pc=cap===Infinity?`<span class="e191-q">${UNL_TXT}</span>`:cap>0?`<span class="e191-q">${ulPct(used,cap)}%</span>`:dash;
+ const pc=cap===Infinity?`<span class="e191-q">${UNL_TXT}</span>`:cap>0?`<span class="e191-q">${used>=cap?"Used up":ulPct(used,cap)+"%"}</span>`/* vB P2 mm21 #1 : their plan at 100% says "Used up" in plain grey, no chip (their plan is not yours to fix) */:dash;
  const ren=lvl||!(cap>0)||cap===Infinity?dash:/^\d/.test(S.ren)?(osMoving(c)?"Ends ":"Renews ")+S.ren:S.ren;
  return `<tr class="e191-tr rlt-row${FOCUS_LIM===k?" is-focus":""}" id="rlim-${k}" data-rl="${k}"${unl?` data-unl="${k}"`:""}><td class="e191-c1"><span class="e191-nm">${e191Ic(k)}<span>${R.label}</span></span></td><td class="e191-n e191-uc">${usedH}</td><td class="e191-n e191-pc">${pc}</td><td class="e191-rn">${ren}</td></tr>`}
 function os1Sheet(c,srcBar){return `<div class="panel rlt-sheet" data-e191w>${srcBar||""}<table class="e191-t" aria-label="Limits"><thead><tr><th scope="col">Resources</th><th scope="col">Used</th><th scope="col">Usage</th><th scope="col">Renewal</th></tr></thead><tbody>${RKA.map(k=>os1Row(k,c)).join("")}</tbody></table></div>`}
@@ -8171,7 +8176,7 @@ function personInvRow(p){
 /* vE E029: an Account Owner is never changed, disabled or removed by anyone else, another Account Owner
    included; the controls stay on the page, disabled, with OWNER_WHY as the reason. */
 const OWNER_WHY="An Account Owner can't change, disable or remove another Account Owner.";
-const personCanEdit=p=>canI("members")&&!p.owner&&!p.me&&!(p.kind==="client"&&CLIENTS.some(c=>c.cnOwn&&String(c.cnOwn.owner).toLowerCase()===String(p.email||"").toLowerCase()))/* vB P2 fix2-s07: members 2, 3 */;   /* vE E155: nobody edits their own row */
+const personCanEdit=p=>canI("members")&&!p.owner&&!p.me&&!(p.kind==="client"&&CLIENTS.some(c=>c.cnOwn&&String(c.cnOwn.owner).toLowerCase()===String(p.email||"").toLowerCase()))/* vB P2 fix2-s07: members 2, 3 *//* vB P2 mm21 #2 : kept for the connected account's Owner only (C6) */;   /* vE E155: nobody edits their own row */
 /* change 224 (item 19, doc 96 G9): PRD 3.6, "an Admin edits but cannot remove an Admin".
    Removing an Account Admin is the Account Owner's; editing stays with both. */
 const personCanRemove=p=>personCanEdit(p)&&(p.kind!=="team"||p.role!=="Admin"||ME().role==="Owner");
@@ -14465,8 +14470,14 @@ const eaReachLine=()=>{const c=eaWs(); if(!c) return ""; const all=c.mailboxes.l
 function eaWsAdd(c){const mayConn=canC(c,"connect")&&!wsOff(c), mayBuy=mayBuyMail(c)&&!wsOff(c);
  return (mayBuy?`<button type="button" class="shd-button shd-button--secondary ea-add" data-buymbx="${c.id}"><span>Buy mailboxes</span></button>`:"")
   +(mayConn?`<button type="button" class="shd-button shd-button--primary ea-add" data-connectmb="${c.id}"><span>Connect email account</span></button>`:"")}
+/* vB P2 one-ea : an email account is connected in one workspace only. eaHeldIn = the other workspace that holds it connected (any state but
+   Disconnected, as production refuses only an active duplicate), or null. eaHeldMsg = the refusal: an agency person who can open that workspace
+   reads its name and what to do; anyone else reads production's own error (saleshandy-edge api-errors.ts:275, EmailAccountExists) */
+function eaHeldIn(a,wsId){const lo=String(a||"").trim().toLowerCase(); return [byId.own].filter(Boolean).concat(CLIENTS).find((x,i,L)=>x&&x.id!==wsId&&!x.deletedOn&&L.indexOf(x)===i&&(x.mailboxes||[]).some(m=>String(m[0]).toLowerCase()===lo&&m[1]!=="Disconnected"))||null}
+const eaHeldMsg=h=>!asClient&&acWsList().indexOf(h)>-1?"This email account is already connected to "+String(h.name).replace(/ \(Your workspace\)$/,"").replace(/\.$/,"")+". Disconnect it there first."/* a name ending in a full stop (Alloy & Co.) keeps one */:"Email Account already exists";
 /* Connect on a disconnected row reconnects it here, as Reconnect did on the old table */
 function eaWsReconnect(x){const a=x.a, c=x.w; if(!eaMayConn(x)) return;
+ {const h=eaHeldIn(a,c.id); if(h){receipt("mailboxes:"+c.id,eaHeldMsg(h),null,"reconnect refused"); RECEIPT.variant="error"; render(); return}}   /* vB P2 one-ea : connected elsewhere since it was disconnected here */
  x.m[1]="Reconnecting"; x.m[2]=0;
  for(let i=INFRA_ALL.length-1;i>=0;i--) if(INFRA_ALL[i].kind==="Email account disconnected"&&INFRA_ALL[i].detail.indexOf(a)>-1) INFRA_ALL.splice(i,1);
  focusMb=null;
@@ -14483,7 +14494,7 @@ const EA_PEOPLE=["Leah","Omar","Zoe","Ivan","Maya","Theo","Nora","Ethan","Isla",
 const eaWords=a=>String(a).split("@")[0].replace(/\d+$/,"").split(/[._-]+/).filter(Boolean);
 let EA_NM=null;
 /* a role address (connect@, hi@, hello@, m@) gets a person's name, handed out in workspace order so no two in one workspace match */
-function eaRoleName(a){if(!EA_NM){EA_NM={}; let k=0; Object.keys(byId).forEach(id=>(byId[id].mailboxes||[]).forEach(m=>{if(id!=="own"&&byId.own&&(byId.own.mailboxes||[]).some(x=>x[0]===m[0])) return;/* vB P2 dec11-billing : E1, a shared account is named once, where it was named before */ const l=eaWords(m[0]); if(l.length===1&&EA_ROLE.test(l[0])&&!(m[0] in EA_NM)) EA_NM[m[0]]=EA_PEOPLE[k++%EA_PEOPLE.length]}))}
+function eaRoleName(a){if(!EA_NM){EA_NM={}; let k=0; Object.keys(byId).forEach(id=>(byId[id].mailboxes||[]).forEach(m=>{const l=eaWords(m[0]); if(l.length===1&&EA_ROLE.test(l[0])&&!(m[0] in EA_NM)) EA_NM[m[0]]=EA_PEOPLE[k++%EA_PEOPLE.length]}))}
  return EA_NM[a]||EA_PEOPLE[Math.floor(rng("eaname:"+a)()*EA_PEOPLE.length)]}
 const eaName=a=>{const l=eaWords(a), nm=l.map(w=>w[0].toUpperCase()+w.slice(1)).join(" ")||a; return l.length===1&&EA_ROLE.test(l[0])?eaRoleName(a):nm};   /* production's sender name is a person's; the address keeps the role word */
 const eaInit=n=>initials(n||"")/* vB P2 fix8-avatar : no slice, it cut the ZWNJ pair */;
@@ -14491,38 +14502,24 @@ const eaInit=n=>initials(n||"")/* vB P2 fix8-avatar : no slice, it cut the ZWNJ 
 /* vB P2 fix2-s14: production's ScoreBadge (score-badge.tsx:14-40): rounded-up number, no %, red below 60, amber 60 to 89, green from 90 */
 function eaScorePill(n){const v=Math.ceil(n), t=v<60?"poor":v<90?"average":"excellent"; return `<div class="wsx-hp ${t}"><span>${v}</span></div>`}
 const EA_BYOV={"noor@alloy-mail.com":"marcus@alloyco.com"};
-const EA_SENT_OV={"desk@mg-growth.com":61};   /* vB P2 shared-ea : DEMO DATA, the shared account has sent 61 of its 90 today (E3's example) */   /* vB P2 fix2-s21 */
-/* vB P2 dec11-billing : E1, the same email account may be connected in two workspaces of one account. It is one account: one daily limit, one warm-up,
-   so both rows read the same figures. eaShare = the other workspaces that hold it; a name is shown only for a workspace the viewer reaches */
-function eaShare(w,a){const lo=String(a).toLowerCase(), all=[byId.own].filter(Boolean).concat(CLIENTS).filter((x,i,L)=>x&&!x.deletedOn&&L.indexOf(x)===i&&(x.mailboxes||[]).some(m=>String(m[0]).toLowerCase()===lo));
- if(all.length<2||all.indexOf(w)<0) return null; const seen=asClient?[]:acWsList(), oth=all.filter(x=>x!==w), nm=oth.filter(x=>seen.indexOf(x)>-1).map(x=>String(x.name).replace(/ \(Your workspace\)$/,""));
- return {first:all[0],all,n:all.length,with:nm.length===oth.length?"Shared with "+listAnd(nm):"Shared with another workspace"}}
-/* vB P2 shared-ea : the Admin Panel shows a shared account once; the badge's tip and the Workspace cell say how many workspaces use it */
-const eaShTip=x=>"One daily limit and one warm-up for "+x.sh.n+" workspaces";
-/* what each workspace sent today out of the one shared total, largest first (DEMO DATA: a fixed split) */
-function eaShParts(x){const W=[24,18,12,7,5,4,3,2], seen=acWsList(), L=x.sh.all.map((w,i)=>({w,wt:W[i]||1})), tw=L.reduce((a,b)=>a+b.wt,0);
- let left=x.sent; L.forEach(o=>{o.n=Math.floor(x.sent*o.wt/tw); left-=o.n}); for(let i=0;left>0;i=(i+1)%L.length,left--) L[i].n++;
- L.sort((a,b)=>b.n-a.n); const mine=L.filter(o=>seen.indexOf(o.w)>-1), rest=L.filter(o=>seen.indexOf(o.w)<0);
- return mine.map(o=>({t:String(o.w.name).replace(/ \(Your workspace\)$/,""),n:o.n})).concat(rest.length?[{t:rest.length>1?rest.length+" other workspaces":"Another workspace",n:rest.reduce((a,b)=>a+b.n,0)}]:[])}
-function eaRows(){const out=[], team=ppTeam(), shDone={};
- (eaWs()?[eaWs()]:acWsList()).forEach(w=>(w.mailboxes||[]).forEach((m,i)=>{if(eaWs()&&!eaReach(w,m,i)) return; const a=m[0], k=w.id+"|"+a, sh0=eaShare(w,a), sh=eaWs()?null:sh0/* vB P2 shared-ea : E2, inside a workspace nothing says it is shared */, g=rng("ea:"+(sh0?sh0.first.id+"|"+a:k)), r=()=>g();
-  if(sh){const lo=String(a).toLowerCase(); if(shDone[lo]) return; shDone[lo]=1}/* vB P2 shared-ea : one row per email account, at the first workspace that holds it */   /* vB P2 fix-s22 */
+function eaRows(){const out=[], team=ppTeam();
+ (eaWs()?[eaWs()]:acWsList()).forEach(w=>(w.mailboxes||[]).forEach((m,i)=>{if(eaWs()&&!eaReach(w,m,i)) return; const a=m[0], k=w.id+"|"+a, g=rng("ea:"+k), r=()=>g();   /* vB P2 one-ea : one workspace per email account, so its own key seeds it */
   const h=m[1], st=h==="Disconnected"?"off":h==="Reconnecting"?"prog":EA.paused[k]||w.disabled/* vB P2 fix9-mail : G4-10 a disabled workspace pauses its accounts */?"pause":"on";
   const score=h==="Warning"?52+Math.floor(r()*17):h==="Warming"?71+Math.floor(r()*18):72+Math.floor(r()*27);
   const wr=h==="Warming"?60+Math.floor(r()*29):h==="Warning"?30+Math.floor(r()*19):90+Math.floor(r()*10);   /* production: 90+ ready, 50+ warming up, else needs recovery */
   const dl=h==="Warning"?58+Math.floor(r()*22):h==="Warming"?80+Math.floor(r()*15):90+Math.floor(r()*10);
-  const lim=+m[2]||40+Math.floor(r()*61),   /* a disconnected account keeps its own daily limit setting (vE holds none for it) */ sp=r(), sent=w.disabled||st==="off"||st==="prog"||st==="pause"?0:EA_SENT_OV[a]!=null?EA_SENT_OV[a]/* vB P2 shared-ea : DEMO DATA */:sp>.82?lim:Math.round(lim*sp*1.1);   /* a disabled workspace sends nothing */
+  const lim=+m[2]||40+Math.floor(r()*61),   /* a disconnected account keeps its own daily limit setting (vE holds none for it) */ sp=r(), sent=w.disabled||st==="off"||st==="prog"||st==="pause"?0:sp>.82?lim:Math.round(lim*sp*1.1);   /* a disabled workspace sends nothing */
   const esp=r()<.35?"ms":"g", seqs=typeof mbSeqs==="function"&&!w.disabled/* vB P2 fix2-s14: a disabled workspace has no active sequences */?mbSeqs(w,m):[];
   const cu=m[3]==="client"&&w.users?w.users.filter(u=>u[1]==="Workspace Admin"||u[1]==="Workspace Collaborator"):[], cl=cu.length?cu[i%cu.length][0]:(m[3]==="client"&&w.users&&w.users[0]?w.users[0][0]:null), tp=rmTeam(w).filter(p=>!p.off), ov=EA_BYOV[a]/* vB P2 fix2-s21: Added By is always a member of this workspace, as the Members tab names them: a client user by name or address, an agency person by full name; the Activity line decides noor@ */, cl2=ov||cl, tr=cl2?0:r(),
    cu2=cl2&&(w.users||[]).find(u=>u[0]===cl2), by=cl2?((cu2&&cu2[2])||cl2):(tp.length?tp[Math.floor(tr*tp.length)].name:AGENCY.name);
-  out.push({k,w,m,i,a,sh,wsOff:!!w.disabled/* vB P2 fix9-mail : G4-10 */,byEm:cl2||"",name:eaName(a),st,score,wr,dl,lim,sent:Math.min(sent,lim),esp,seqs,by,
+  out.push({k,w,m,i,a,wsOff:!!w.disabled/* vB P2 fix9-mail : G4-10 */,byEm:cl2||"",name:eaName(a),st,score,wr,dl,lim,sent:Math.min(sent,lim),esp,seqs,by,
    dns:{spf:true,dkim:true,dmarc:h!=="Warning",ptr:true,mx:r()>.1,cd:r()>.7},def:(EA.def[w.id]||(w.mailboxes[0]||[])[0])===a,
    need:eaNeedsYou(w,st)})}));
  return out}
 const eaNeed=x=>x.need;
 function eaMatch(x){const q=EA.q.trim().toLowerCase(), F=EA.f;
  if(q&&x.a.toLowerCase().indexOf(q)<0&&x.name.toLowerCase().indexOf(q)<0) return false;   /* vB P2 ea-production */   /* search reads the email address and the sender name; the Workspace filter narrows by workspace */
- if(!eaWs()&&F.ws.length&&!(x.sh?x.sh.all:[x.w]).some(w=>F.ws.indexOf(w.id)>-1)) return false;/* vB P2 shared-ea : a shared account matches each workspace that uses it */
+ if(!eaWs()&&F.ws.length&&F.ws.indexOf(x.w.id)<0) return false;   /* vB P2 one-ea */
  if(F.esp.length&&F.esp.indexOf(x.esp==="ms"?"microsoft":"gsuite")<0) return false;   /* vB P2 ea-production */
  if(F.seq.length&&!x.seqs.some(s=>F.seq.indexOf(s)>-1)&&!(F.seq.indexOf("none")>-1&&!x.seqs.length)) return false;   /* vB P2 ea-production */   /* production's "None" option */
  if(F.st.length&&F.st.indexOf(x.st==="prog"?"on":x.st)<0) return false;
@@ -14603,15 +14600,14 @@ function eaTd(c,x){const k=c[0];
  case "status": {const on=x.st==="on", tip=on?"Pause":x.st==="pause"?"Activate":"Connect", offWhy=x.wsOff&&x.st==="pause"?"Paused because the workspace is disabled"/* vB P2 fix9-mail : G4-10, production's wording "paused because the client is disabled" (locales/en.ts:260) */:"";
   return `<td class="ea-c-status"><span class="ea-tip ea-tip--b"${x.st==="prog"?"":offWhy?` data-tip="${offWhy}"`:!eaMayConn(x)?` data-tip="Added by ${eaEsc(x.by)}"`/* vB P2 fix3-L4 : E047 */:` data-tip="${tip}"`/* vB P2 fix2-s21: a switch this person cannot use offers no action on hover */}><button type="button" class="ea-sw${on?" is-on":""}" role="switch" aria-checked="${on}" aria-label="${tip} ${eaEsc(x.a)}" data-easw="${eaEsc(x.k)}"${x.st==="prog"||offWhy||!eaMayConn(x)?" disabled":""}><span></span></button></span></td>`}
  case "name": {const em=`<p class="ea-em" data-uwcut role="button" tabindex="0" data-eaopen="${eaEsc(x.k)}">${eaEsc(x.a)}</p>`;
-  return `<td class="ea-c-name"><div class="ea-sn"><div class="ea-sni"><h1 class="ea-fn" data-uwcut role="button" tabindex="0" data-eaopen="${eaEsc(x.k)}">${eaEsc(x.name)}</h1>${x.esp==="ms"?EA_MS:EA_G}${x.def?'<span class="ea-def">Default</span>':""}${x.sh?eaTip('<span class="ea-def ea-shr">Shared</span>',eaShTip(x)):""/* vB P2 dec11-billing : E1 */}</div>
+  return `<td class="ea-c-name"><div class="ea-sn"><div class="ea-sni"><h1 class="ea-fn" data-uwcut role="button" tabindex="0" data-eaopen="${eaEsc(x.k)}">${eaEsc(x.name)}</h1>${x.esp==="ms"?EA_MS:EA_G}${x.def?'<span class="ea-def">Default</span>':""}</div>
    <div class="ea-sni">${x.st==="on"?em+eaTip(EA_OK,"Connected"):x.st==="pause"?em:x.st==="prog"?eaTip(EA_PROG,"Connection In Progress")+em:eaTip(EA_BAD,"Disconnected")+em}</div></div></td>`}
  case "ws": {const n=String(x.w.name).replace(/ \(Your workspace\)$/,""), cutN=n.length>26;   /* vB P2 ea-production */   /* getClientName(cell, 23): longer than 26 characters shows 23 and "..." */
-  if(x.sh) return `<td class="ea-c-ws"><button type="button" class="ea-lnk ea-wsx" data-eawsx="${eaEsc(x.k)}" aria-haspopup="dialog" aria-expanded="false">${x.sh.n} workspaces</button></td>`;/* vB P2 shared-ea : the count opens what each workspace sent today */
   return `<td class="ea-c-ws">${cutN?eaTip(`<span class="ea-wsn">${eaEsc(n.slice(0,23))}...</span>`,eaEsc(n)):`<span class="ea-wsn">${eaEsc(n)}</span>`}</td>`}
  case "seq": return `<td class="ea-c-seq">${x.seqs.length?`<span class="ea-lnk" role="button" tabindex="0" data-eaflash>${x.seqs.length}</span>`:`<span class="ea-dash ea-lnk">-</span>`}</td>`;
  case "irt": return `<td class="ea-c-irt"><span class="ea-lnk" role="button" tabindex="0" data-eaflash>Run Test</span></td>`;
  case "warm": {const wz=!x.wsOff&&(x.st==="on"||x.st==="pause")?WQ_WARM[x.k]:null; if(wz) return `<td class="ea-c-warm">${eaTip(`<span class="ea-wu is-${wz}"><i></i><b>${wz==="stopped"?"Stopped":"Suspended"}</b></span>`,WQ_WARM_TIP)}</td>`;   /* vB P2 fix22-warmup */
-  const wp=x.wsOff||x.m[1]==="Warning"&&x.wr<40/* vB P2 fix9-mail : G4-10 */, wu=`<span class="ea-wu ${wp?"is-paused":"is-run"}"><i></i><b>${wp?"Paused":"Running"}</b></span>`; return `<td class="ea-c-warm">${wu}</td>`}/* vB P2 shared-ea : the Shared badge says one warm-up */
+  const wp=x.wsOff||x.m[1]==="Warning"&&x.wr<40/* vB P2 fix9-mail : G4-10 */, wu=`<span class="ea-wu ${wp?"is-paused":"is-run"}"><i></i><b>${wp?"Paused":"Running"}</b></span>`; return `<td class="ea-c-warm">${wu}</td>`}
  case "ready": {const s=x.wr>=90?["rd","Ready for Outreach",EA_I.send]:x.wr>=50?["wu","Warming Up",EA_I.flame]:["nr","Needs Recovery",EA_I.warn];
   return `<td class="ea-c-ready"><span class="ea-rd ea-rd--${s[0]}"><i>${s[2]}</i><b>${s[1]}</b></span></td>`}
  case "dl": return `<td class="ea-c-dl"><span class="ea-dlv">${x.dl}%</span></td>`;
@@ -14620,7 +14616,7 @@ function eaTd(c,x){const k=c[0];
  case "spf": case "dkim": case "dmarc": case "ptr": case "mx": case "cd": {const v=x.dns[k==="cd"?"cd":k]; return `<td class="ea-c-${k}"><span class="ea-ck">${v?EA_I.check:EA_I.cross}</span></td>`}
  case "dbl": case "ibl": return `<td class="ea-c-${k}"><span class="ea-bl">0</span></td>`;
  case "tags": return `<td class="ea-c-tags">-</td>`;
- case "sent": return `<td class="ea-c-sent"><div class="ea-es" title="Daily sending limit: ${x.lim}${x.sh?" ("+x.sh.n+" workspaces)":""/* vB P2 shared-ea : one daily limit for every workspace that uses it */}&#10;Used today: ${x.sent}&#10;Remaining: ${x.lim-x.sent}"><span class="ea-bar${eaPct(x)>80?" is-hi":""}"><i style="width:${Math.max(0,Math.min(100,eaPct(x))).toFixed(2)}%"></i></span><p><span>${f(x.sent)}</span>/${f(x.lim)}</p></div></td>`;
+ case "sent": return `<td class="ea-c-sent"><div class="ea-es" title="Daily sending limit: ${x.lim}&#10;Used today: ${x.sent}&#10;Remaining: ${x.lim-x.sent}"><span class="ea-bar${eaPct(x)>80?" is-hi":""}"><i style="width:${Math.max(0,Math.min(100,eaPct(x))).toFixed(2)}%"></i></span><p><span>${f(x.sent)}</span>/${f(x.lim)}</p></div></td>`;
  case "irsent": return `<td class="ea-c-irsent"><div class="ea-es"><span class="ea-bar ea-bar--ir"><i style="width:100%"></i></span><p><span>0</span>/0</p></div></td>`;
  case "by": return `<td class="ea-c-by"><span class="ea-av" title="${eaEsc(x.by)}">${eaEsc(eaInit(x.by))}</span></td>`;
  case "act": return !eaFull()&&!eaMayConn(x)?'<td class="ea-c-act"></td>':`<td class="ea-c-act"><button type="button" class="ea-kb" aria-haspopup="true" aria-expanded="${EA.menu===x.k}" aria-label="Actions for ${eaEsc(x.a)}" data-eamenu="${eaEsc(x.k)}">${EA_I.dots}</button></td>`;
@@ -14666,21 +14662,7 @@ function eaOpenWs(k){const x=eaRow(k); if(!x) return; eaClose();
  ctx=x.w.id; asClient=false; inMod="accounts"; focusMb=x.a; mbHealth="all"; openProspect=null; openSeq=null; openReply=null; view={name:"clients"}; render()}
 function eaToast(m){if(typeof apToast==="function") apToast(m)}
 function eaSetSt(k,on){const x=eaRow(k); if(!x) return; if(on) delete EA.paused[k]; else EA.paused[k]=1; eaRe(); eaToast(on?"Email account activated successfully":"Email account paused successfully")}
-/* vB P2 shared-ea */
-function eaWsxClose(focus){const p=el("eaWsPop"); if(!p) return; const b=document.querySelector(`[data-eawsx="${CSS.escape(p.dataset.k)}"]`); p.remove(); if(b){b.setAttribute("aria-expanded","false"); if(focus) b.focus()}}
-function eaWsxOpen(b){const k=b.dataset.eawsx, was=el("eaWsPop"); eaWsxClose(); if(was&&was.dataset.k===k) return; const x=eaRow(k); if(!x||!x.sh) return;
- const P=eaShParts(x), p=document.createElement("div"); p.id="eaWsPop"; p.dataset.k=k; p.className="bs-popover-inner prospect-tag-popover ea-wsp"; p.setAttribute("role","dialog"); p.setAttribute("aria-label","Workspaces using "+x.a);
- p.innerHTML=`<div class="arrow"></div><div class="overlay-popover-content-wrap">${P.map(o=>`<div class="text-wrap"><span>${eaEsc(o.t)}</span><span>${f(o.n)}</span></div>`).join("")}<div class="text-wrap ea-wsp-t"><span>Sent today</span><span>${f(x.sent)}<i>/${f(x.lim)}</i></span></div></div>`;
- document.body.appendChild(p); b.setAttribute("aria-expanded","true"); eaWsxPlace()}
-/* placed under the link, flipped above when there is no room; it follows the link when the table scrolls, as production's popper does */
-function eaWsxPlace(){const p=el("eaWsPop"); if(!p) return; const b=document.querySelector(`[data-eawsx="${CSS.escape(p.dataset.k)}"]`); if(!b) return eaWsxClose();
- const r=b.getBoundingClientRect(); if(r.bottom<0||r.top>innerHeight||r.right<0||r.left>innerWidth) return eaWsxClose();
- const w=p.offsetWidth, h=p.offsetHeight, cx=r.left+r.width/2, left=Math.max(8,Math.min(innerWidth-8-w,cx-w/2)), up=r.bottom+8+h>innerHeight-8;
- p.style.left=Math.round(left)+"px"; p.style.top=Math.round(up?r.top-8-h:r.bottom+8)+"px"; p.classList.toggle("is-up",up); p.firstElementChild.style.left=Math.round(cx-left)+"px"}
-document.addEventListener("click",e=>{const t=e.target; if(!t.closest) return; const b=t.closest("[data-eawsx]"); if(b){e.preventDefault(); e.stopPropagation(); eaWsxOpen(b); return} if(el("eaWsPop")&&!t.closest("#eaWsPop")) eaWsxClose()},true);
-document.addEventListener("keydown",e=>{if(e.key==="Escape"&&el("eaWsPop")){e.stopPropagation(); eaWsxClose(true)}},true);
-window.addEventListener("resize",()=>eaWsxClose()); document.addEventListener("scroll",()=>eaWsxPlace(),true);
-function eaClose(){EA.menu=null; eaWsxClose(); const m=el("eaMenu"); if(m) m.remove(); const d=el("eaDrawer"); if(d) d.remove(); eaDdClose()}
+function eaClose(){EA.menu=null; const m=el("eaMenu"); if(m) m.remove(); const d=el("eaDrawer"); if(d) d.remove(); eaDdClose()}
 function eaRe(){if(!eaOn()) return; const s=el("eaScroll"), sl=s?s.scrollLeft:0, stp=s?s.scrollTop:0, pg=el("page"), st=pg?pg.scrollTop:0; render(); const s2=el("eaScroll"); if(s2){s2.scrollLeft=sl; s2.scrollTop=stp; eaSyncShadow()} const p2=el("page"); if(p2) p2.scrollTop=st; eaPin()}
 /* the row menu: production's Edit, Connect or Disconnect, Delete, Set as Default */
 function eaMenuOpen(b,k,kb){eaClose(); const x=eaRow(k); if(!x) return; EA.menu=k; b.setAttribute("aria-expanded","true");
@@ -14844,14 +14826,13 @@ window.addEventListener("resize",()=>{if(el("eaMenu")) eaClose()});
 /* ---------- demo data (round 2): a realistic few disconnected email accounts across several workspaces. Northwind keeps its one
    (outreach@northwind-go.com, as the Dashboard build and the bell show it); Alloy, Atlas and Summit get one each; Oakridge Realty,
    disabled since 28 Aug, gets one that never counts. Every screen reads the same mailboxes, so the bell and Dashboard flags follow. */
-(function(){const L=byId.al&&byId.al.mailboxes, i=L?L.findIndex(m=>m[0]==="desk@mg-growth.com"):-1; if(i>-1) L.push(L.splice(i,1)[0])})();/* vB P2 dec11-billing : E1, the shared demo account sits last, so every other Alloy account keeps its place and state */
-(function(){["nw","vx"].forEach(id=>{const c=byId[id]; if(c&&c.mailboxes&&!c.mailboxes.some(m=>m[0]==="desk@mg-growth.com")) c.mailboxes.push(["desk@mg-growth.com","Healthy",90,"agency"])})})();/* vB P2 shared-ea : DEMO DATA, the shared account is in 4 workspaces (Meridian Growth, Alloy & Co., Northwind Logistics, Vertex Health), last in each list */
+/* vB P2 one-ea : each demo email account is in exactly one workspace (the 14 Dec seed that put desk@mg-growth.com in four is gone) */
 (function eaSeed(){[["al",2],["at",3],["sf",1],["ok",2]].forEach(([id,i])=>{const c=byId[id], m=c&&c.mailboxes&&c.mailboxes[i]; if(m&&m[1]!=="Disconnected") m[1]="Disconnected"})})();
 /* ---------- review states ---------- */
 const EA_STATES=[["ac-mail","Email Accounts: the list"],["ac-mail-page2","Email Accounts: page 2"],["ac-mail-search","Email Accounts: search"],["ac-mail-filter","Email Accounts: Filters, Workspace list open"],   /* vB P2 ea-production */
  ["ac-mail-filtered","Email Accounts: one workspace filtered"],["ac-mail-status","Email Accounts: disconnected only"],["ac-mail-selected","Email Accounts: rows selected"],["ac-mail-menu","Email Accounts: row menu"],["ac-mail-disconnect","Email Accounts: disconnect"],["ac-mail-delete","Email Accounts: delete"],
- ["ac-mail-add","Email Accounts: Add Email Account"],["ac-mail-add-pick","Add Email Account: workspace list open"],["ac-mail-reconnect","Email Accounts: a row opens in its workspace (stand-in for production's account settings page)"],["ac-mail-scrolled","Email Accounts: scrolled to Workspace"],["ac-mail-shared","Email Accounts: one account in four workspaces"],/* vB P2 dec11-billing : E1 */
- ["ac-mail-none","Email Accounts: no search result"],["ac-mail-nofilter","Email Accounts: no email account found"],["ac-mail-connected","Email Accounts: with a connected workspace"],["ac-mail-admin","Email Accounts: as an Account Admin"]];
+ ["ac-mail-add","Email Accounts: Add Email Account"],["ac-mail-add-pick","Add Email Account: workspace list open"],["ac-mail-reconnect","Email Accounts: a row opens in its workspace (stand-in for production's account settings page)"],["ac-mail-scrolled","Email Accounts: scrolled to Workspace"],
+ ["ac-mail-none","Email Accounts: no search result"],["ac-mail-nofilter","Email Accounts: no email account found"],["ac-mail-connected","Email Accounts: with a connected workspace"],["ac-mail-admin","Email Accounts: as an Account Admin"],["ac-mail-dup","Connect email account: already connected to another workspace"],["ac-mail-dup-client","Connect email account: already connected elsewhere, as a Workspace Admin"]];   /* vB P2 one-ea */
 /* vB P2 ea-production: arriving from another Admin Panel surface. The list is narrowed with production's own controls, so the person sees
    which filters are on (the count on the Filters icon, the words in the search box) and can clear them */
 function eaLand(ws,o){eaReset(); ctx="agency"; asClient=false; inMod=null; openProspect=null; openSeq=null; openReply=null; focusMb=null; EA.f.ws=[ws]; if(o&&o.st) EA.f.st=[o.st]; if(o&&o.q) EA.q=o.q; view={name:"mail"}; render()}
@@ -14863,7 +14844,6 @@ function eaGo(s){IVX_BACK=null; solo=false; PREVIEW=false; CLIENT_SESSION=false;
  if(s==="ac-mail-status") EA.f.st=["off"];
  if(s==="ac-mail-nofilter"){EA.f.esp=["yahoo"]}
  if(s==="ac-mail-selected") eaSorted(eaRows()).slice(0,3).forEach(x=>{EA.sel[x.k]=1});
- if(s==="ac-mail-shared") EA.q="desk@mg-growth.com";/* vB P2 shared-ea : the shared account's one row */
  if(s==="ac-mail-search") EA.q="sales";   /* vB P2 fix-s14 */   /* a word that hits several workspaces */
  if(s==="ac-mail-filtered") EA.f.ws=["al"];
  if(s==="ac-mail-none") EA.q="nobody@nowhere";
@@ -14877,7 +14857,11 @@ function eaGo(s){IVX_BACK=null; solo=false; PREVIEW=false; CLIENT_SESSION=false;
  if(s==="ac-mail-delete") go(()=>{const x=eaRows().find(x=>x.st==="off"); if(x) eaConfirm("del",x)});
  if(s==="ac-mail-add"||s==="ac-mail-add-pick") go(()=>{eaAddOpen(); if(s==="ac-mail-add-pick") setTimeout(()=>{EA.addDd=true; eaAddPaint()},150)});
  if(s==="ac-mail-reconnect") go(()=>{const x=eaRows().find(x=>x.st==="off"); if(x) eaOpenWs(x.k)});
- if(s==="ac-mail-scrolled") go(()=>{const sc=el("eaScroll"); if(sc){sc.scrollLeft=sc.scrollWidth; eaSyncShadow()}})}
+ if(s==="ac-mail-scrolled") go(()=>{const sc=el("eaScroll"); if(sc){sc.scrollLeft=sc.scrollWidth; eaSyncShadow()}});
+ /* vB P2 one-ea : Alloy & Co.'s connect dialog, given an address Northwind Logistics already sends from; as a Workspace Admin of Alloy, production's error */
+ if(s==="ac-mail-dup"||s==="ac-mail-dup-client"){const w=byId.al; if(w){ctx=w.id; inMod="accounts"; view={name:"clients"};
+  if(s==="ac-mail-dup-client"){const u=(w.users||[]).find(u=>u[1]==="Workspace Admin")||(w.users||[])[0]; CLIENT_SESSION=true; asClient=true; ACTING_EMAIL=u?u[0]:null}
+  go(()=>{modal={kind:"connectmb",wsId:w.id}; renderModal(); setTimeout(()=>{const i=el("connMbEmail"), b=document.querySelector("[data-connectok]"); if(i&&b){i.value="hello@northwind-go.com"; b.click()}},60)})}}}
 function eaBoot(){const s=CNX_HS; if(!EA_STATES.some(x=>x[0]===s)) return; if(!!HASHX.route&&!/^(connect|demo)=/.test(HASHX.route)) return; eaGo(s)}
 const eaDemoHTML=()=>`<div class="dp-g"><div class="dp-t">Admin Panel: Email Accounts</div><div class="cnx-dp">${EA_STATES.map(([k,l])=>`<button type="button" class="shd-button shd-button--tertiary shd-button--sm" data-eadp="${k}">${l.replace(/^Email Accounts: /,"")}</button>`).join("")}</div></div>`;
 const eaDemoWire=P=>P.querySelectorAll("[data-eadp]").forEach(b=>b.onclick=e=>{e.stopPropagation(); demoOpen=false; demoSync(); history.replaceState(null,"",location.pathname+location.search+"#demo=busy&guide=off&connect="+b.dataset.eadp); eaGo(b.dataset.eadp); render()});
@@ -17836,6 +17820,7 @@ function renderModal0(){
   if(ok) ok.onclick=()=>{const ws=byId[modal.wsId], v=(inp.value||"").trim();
    if(!validEmail(v)){modal=Object.assign({},modal,{val:v,err:"Enter a valid email address."});renderModal();return}
    if(ws.mailboxes.some(m=>m[0].toLowerCase()===v.toLowerCase())){modal=Object.assign({},modal,{val:v,err:v+" is already connected to this workspace."});renderModal();return}
+   {const h=eaHeldIn(v,ws.id); if(h){modal=Object.assign({},modal,{val:v,err:eaHeldMsg(h)});renderModal();return}}   /* vB P2 one-ea : one workspace per email account */
    const row=[v,"Healthy",50,"client","new"]; ws.mailboxes.unshift(row); ws.mbx=ws.mailboxes.length;   /* first in the list, where it is seen */
    if(asClient&&wsRoleHere(ws)==="Workspace Collaborator"){const u=actingClientUser(ws), em=u?u[0]:""; COLLAB_NOTES.push({ws:ws.id,who:(u&&u[2])||em,email:v,when:"just now"})}
    receipt("mailboxes:"+ws.id,`${v} connected.`,()=>{const i=ws.mailboxes.indexOf(row); if(i>-1) ws.mailboxes.splice(i,1); ws.mbx=ws.mailboxes.length; const j=COLLAB_NOTES.findIndex(x=>x.ws===ws.id&&x.email===v); if(j>-1) COLLAB_NOTES.splice(j,1); render()},`connected ${v}`);
@@ -18685,7 +18670,8 @@ function wire(){
    if(!q||!q.client){qFrom=null;ctx="agency";asClient=false;view=homeView();render();return}
    qFrom={i};gotoClient(q.client,destFor(q),q.mb)});
  q("[data-reconnect]").forEach(b=>b.onclick=()=>{const a=b.dataset.reconnect;
-   {const oc=CLIENTS.find(c=>c.mailboxes.some(m=>m[0]===a)); if(oc&&!canC(oc,"connect")) return}   /* change 351; vE E077: the connect verb, any account */
+   {const oc=CLIENTS.find(c=>c.mailboxes.some(m=>m[0]===a&&m[1]==="Disconnected"))||CLIENTS.find(c=>c.mailboxes.some(m=>m[0]===a)); if(oc&&!canC(oc,"connect")) return;   /* change 351; vE E077: the connect verb, any account */
+    const h=oc&&eaHeldIn(a,oc.id); if(h){receipt("mailboxes:"+oc.id,eaHeldMsg(h),null,"reconnect refused"); RECEIPT.variant="error"; render(); return}}   /* vB P2 one-ea */
    let ownerId="";
    CLIENTS.forEach(c=>c.mailboxes.forEach(m=>{if(m[0]===a){m[1]="Reconnecting";m[2]=0;ownerId=c.id}}));
    for(let i=INFRA_ALL.length-1;i>=0;i--) if(INFRA_ALL[i].kind==="Email account disconnected"&&INFRA_ALL[i].detail.indexOf(a)>-1) INFRA_ALL.splice(i,1);
@@ -19652,7 +19638,7 @@ function cnxpNote(c){if(cnxpNoPlan(c)) return cnxpFreeBar(c,16); if(!c.cnOwn) re
  const adm=cnxpBillMe(c);/* vB P2 dec11-billing : C4 */
  return `<div class="msg grace grace-bar grace-red cnxp-bar" style="margin-bottom:16px" role="status">${warnI}<span class="grace-t"><strong>Your ${L.why==="failed"?`payment failed ${wqOn(L.on)}`:`plan ended ${wqOn(L.on)}`}, so sending is paused.</strong></span>${adm?`<button type="button" class="shd-button shd-button--primary shd-button--sm grace-go" data-cnxprenew="${c.id}">${L.why==="failed"?"Update Card"/* vB P2 fix12-g2 : G2-82 */:"Renew Plan"}</button>`:`<span class="grace-who">Your Workspace Owner can ${L.why==="failed"?"update the card":"renew it"}.</span>`}</div>`}
 function cnxpRenewed(c,i){const O=cnxpO(c), pl=CNX_PLANS[i];/* vB P2 one-source : connected or built */ delete O.lapsed; delete CNXP.ren[c.id]; O.plan=pl[0]+" (Monthly)"; O.price=pl[1]; O.start=TODAY_D; O.next=cnxpNext();   /* vB P2 fix-s10 : bought today, bills a month on */
- cnxpCAct(c,ACTING_EMAIL||cnxpWho(c),`Renewed the plan (${pl[0]})`);
+ cnxpCAct(c,(asClient?ACTING_EMAIL:ME().name)/* vB P2 mm21 #4 : your own person, when they renewed it */||cnxpWho(c),`Renewed the plan (${pl[0]})`);
  CNX.notes.unshift({html:`<b>${cnxEsc(c.name)}</b> renewed its plan.`,when:"Just now"});
  modal=null; renderModal(); receipt("cset",`Plan renewed.`,null,`renewed the plan`); if(RECEIPT) RECEIPT.variant="success";   /* vB P2 review2-client : a success toast, as production */ render()}
 
@@ -19695,7 +19681,7 @@ function cnxpUpgraded(c,i){const W=!c.cnOwn&&(cnxpOnClient(c)||cnxpPend(c))/* vB
  if(W) CNX.cnotes=CNX.cnotes.filter(n=>!(n.ws===c.id&&n.src&&n.go==="upgrade"));/* the "buy a plan" bell line is answered */
  if(W&&O.pending){delete O.pending; delete O.reminded; O.pool=false; delete c.limPending; delete c.limZero; RK.forEach(k=>{const r=RES[k].rows[c.id]; if(r&&!(k==="active_prospects"&&isUnl(k))){r.cap=0; r.used=0; syncRes(k,r)}});
   if(O.born){delete O.born; logAct(c.id,"Plan bought"); CNX.notes.unshift({html:`<b>${cnxEsc(c.name)}</b> bought a plan and is sending.`,when:"Just now"})} else {logAct(c.id,"Limits switched to Their own plan"); CNX.notes.unshift({html:`<b>${cnxEsc(c.name)}</b> is on its own plan. Your limits went back to Unallocated.`,when:"Just now"})}}/* vB P2 dec11-billing : C8, bought: our limits go back to Available and our bell says so */
- cnxpCAct(c,ACTING_EMAIL||(c.cnOwn?cnxpWho(c):c.email),`Moved to ${pl[0]}`);
+ cnxpCAct(c,(asClient?ACTING_EMAIL:ME().name)/* vB P2 mm21 #4 */||(c.cnOwn?cnxpWho(c):c.email),`Moved to ${pl[0]}`);
  CNX.notes.unshift({html:`<b>${cnxEsc(c.name)}</b> moved to ${pl[0]}.`,when:"Just now"});
  modal=null; renderModal(); receipt("cset",`You're on ${pl[0]} now.`,null,`moved to ${pl[0]}`); if(RECEIPT) RECEIPT.variant="success";   /* vB P2 review2-client : a success toast, as production */ render()}
 
@@ -19714,7 +19700,7 @@ function osBuyBack(c,i){const O=cnxpO(c), pl=CNX_PLANS[i]; let freed=0;
  RK.forEach(k=>{const r=RES[k].rows[c.id]; if(r&&!(k==="active_prospects"&&isUnl(k))){freed+=r.cap; r.cap=0; r.used=0; syncRes(k,r)}});
  delete O.moved; delete O.lapsed; delete O.src; O.pool=false; delete c.limPending; delete c.limZero; O.plan=pl[0]+" (Monthly)"; O.price=pl[1]; O.start=TODAY_D; O.next=cnxpNext();
  if(!O.owner){const b=ACTING_EMAIL||(cnxCAs(c)||[])[0]; if(b) O.owner=b}
- logAct(c.id,"Limits switched to Their own plan"); cnxpCAct(c,ACTING_EMAIL||cnxpWho(c),`Moved to ${pl[0]}`);
+ logAct(c.id,"Limits switched to Their own plan"); cnxpCAct(c,(asClient?ACTING_EMAIL:ME().name)/* vB P2 mm21 #4 */||cnxpWho(c),`Moved to ${pl[0]}`);
  CNX.notes.unshift({html:`<b>${cnxEsc(c.name)}</b> is on its own plan. Your limits went back to Unallocated.`,when:"Just now"});
  modal=null; renderModal(); receipt("cset",`You're on ${pl[0]} now.`,null,`moved to ${pl[0]}`); if(RECEIPT) RECEIPT.variant="success"; render()}
 const osFreeCard=c=>`<h2 class="cnxp-own-h">Your plan</h2><div class="bsx-eoc cnx-cbp"><div class="bsx-ec"><div class="bsx-pd"><div class="bsx-info"><div><span class="bsx-k">Plan Details</span><h3 class="bsx-pn">Platform Free</h3></div>
@@ -19874,7 +19860,7 @@ function cnxpGo(kind,c){
 function cnxpWire(){if(cnxpSweep()){setTimeout(render,0); return}
  const q=s=>document.querySelectorAll(s);
  q("[data-cnxpren]").forEach(b=>b.onclick=()=>{const c=byId[b.dataset.cnxpren]; if(c) cnxpRenewAsk(c)});
- q("[data-cnxprenew]").forEach(b=>b.onclick=()=>{const c=byId[b.dataset.cnxprenew]; if(!c) return; if(view.name!=="clients"||cView!=="usage"){cView="usage"; UB_TAB="allow"; inMod=null; render()} cnxpCheckout(c,"renew")});
+ q("[data-cnxprenew]").forEach(b=>b.onclick=()=>{const c=byId[b.dataset.cnxprenew]; if(!c) return; if(!asClient&&ctx===c.id){if(inMod!=="usage"){inMod="usage"; UB_TAB="allow"; render()}}/* vB P2 mm21 #4 : your own people renew from inside the workspace */ else if(view.name!=="clients"||cView!=="usage"){cView="usage"; UB_TAB="allow"; inMod=null; render()} cnxpCheckout(c,"renew")});
  q("[data-cnxplock]").forEach(b=>b.onclick=()=>{const [id,ft]=b.dataset.cnxplock.split("|"); modal={kind:"cnxplock",client:id,ft}; renderModal()});
  q("[data-cnxpaskn]").forEach(i=>{const a=cnxpById(i.dataset.cnxpaskn); if(!a) return;/* vB P2 fix9-asks */ const row=i.closest(".cnxp-ask"), go=row.querySelector("[data-cnxpaskok]"), e=row.querySelector(".cnxp-aske");
   i.oninput=()=>{const n=cnxpNum(i.value), over=n>cnxpAvail(a.k); a.v=n; i.classList.toggle("is-err",over); i.setAttribute("aria-invalid",String(over)); if(over) i.setAttribute("aria-describedby",e.id); e.hidden=!over; const of=row.querySelector(".cnxp-of"); if(of) of.hidden=over; go.disabled=over||!n};
@@ -20111,7 +20097,7 @@ function cnxcPair(kind,an){const co=`<span class="cnxc-av cnxc-co" aria-hidden="
 const cnxcWrap=(pair,inner,back,cls)=>`<div class="invite-wrap cnx-apw cnxc"><div class="cnxc-brand">${logoSVG("cnxeLogoG")}<span>Saleshandy</span></div><div class="invite-card cnx-ap cnxc-card${cls?" "+cls:""}">${pair}${inner}</div></div>${back}`;
 const cnxeCard=(inner,cls,tt,pair)=>(CNXE_TT=tt||"Approve access",cnxcWrap(pair||cnxcPair("solo"),inner,cnxeBack,cls));
 /* vB P2 fix-s05 : B5, B9, C9 and the approval page's facts. Sent by names who asked and when it ends (approve 3); the page and Agency access say the same words about what the agency can do (approve 4) */
-const CNX_CAN="Send emails, run sequences, see prospects and replies, use the API";   /* vB P2 fix2-s06 : one line (code n3) */
+const CNX_CAN="Send emails, run sequences, see prospects and replies, use the API, manage your team and billing"/* vB P2 mm21 #2 : the company's people hold the same rights as in any workspace (D48 rewritten 21 Dec) */;   /* vB P2 fix2-s06 : one line (code n3) */
 function cnxeSent(A,r){const L=[["Sent by",`${cnxEsc(r.byEmail||ME().email)} on ${r.sent}`]];   /* vB P2 fix2-s05 : approve 1, approve-extra 1 */
  if(!r.acct&&r.email.toLowerCase()!==String(A.owner||r.email).toLowerCase()) L.push(["Sent to",cnxEsc(r.email)]);   /* the Owner changed since the request went out (newowner 2) */
  L.push(["Expires",cnxEnds(r.sent)]);
@@ -20126,7 +20112,7 @@ function cnxeFacts(A){const L=[], ag=cnxEsc(AGENCY.name), n=A.here&&A.here.lengt
 /* vB P2 one-source R3: what Move to your plan when their plan ends means for the client, said on the page it approves */
 function osApproveRow(r){const F=CNXP_ACCT[cnxeDom(r.email)]||{}, ag=cnxEsc(AGENCY.name), end=String(CNXP_OWN_NEXT).replace(/,.*$/,"").replace(/^0/,"");
  return ["Your plan",F.ended?`${ag}'s plan covers this workspace from today`:`Won't renew. From ${end}, ${ag}'s plan covers this workspace`]}
-const CNXE_FACTS=nm=>{const n=cnxEsc(nm||AGENCY.name); return [[n+" can",CNX_CAN],[n+" can't"/* vB P2 polish-calls C2 (polish-users P11 reversed) */,"Change your team, security settings or plan, or see your invoices"]]};   /* vB P2 roles-twins items 3 and 4: the company by name, never "Agency" */
+const CNXE_FACTS=nm=>{const n=cnxEsc(nm||AGENCY.name); return [[n+" can",CNX_CAN],[n+" can't"/* vB P2 polish-calls C2 (polish-users P11 reversed) */,"Change your security settings"/* vB P2 mm21 #2 : team, plan and invoices are no longer withheld */]]};   /* vB P2 roles-twins items 3 and 4: the company by name, never "Agency" */
 const CNXE_TEAMS=nm=>[["Your team","Same rights, as Workspace Owner, Workspace Admin and Workspace Member"],[cnxEsc(nm||AGENCY.name)+"'s team","Opens your workspace with their own roles"]];   /* vB P2 roles-twins item 3 */
 const rtPlain=r=>String(r||"").replace(/^Workspace /,"");   /* vB P2 roles-twins item 6: Workspace Admin reads Admin once it leaves */
 const rtKept=c=>["Workspace Admin","Workspace Collaborator","Workspace Viewer"].filter(r=>(c.users||[]).some(u=>u[1]===r)).map(rtPlain);   /* vB P2 roles-twins item 6: the distinct roles that go with it */   /* vB P2 fix4-C : item 4 */   /* vB P2 fix-s06 : the "To end it" row repeated the Remove access button (code-after 4) */   /* vB P2 agency-access: no "You pay" row, billing is not decided by connect */
@@ -20491,9 +20477,9 @@ function cnxeRmDo(dom,i,hv){const A=CNX_KNOWN[dom], x=A&&A.with[i]; if(!x) retur
 /* vB P2 fix4-C : item 6, the limits row of the Remove access confirm */
 function cnxLimRow(c,lab){const L=RKA.map(k=>[k,RES[k]&&!RES[k].unlimited&&RES[k].rows[c.id]]).filter(x=>x[1]&&x[1].cap>0), em=L.find(x=>x[0]==="sends"), o=L.length-(em?1:0);
  return L.length?[[lab,(em?f(em[1].cap)+" emails"+(o?" and "+o+" other limit"+(o===1?"":"s"):""):o+" limit"+(o===1?"":"s"))+" go back to Unallocated"]]:[]}
-function cnxDisconnect(c,hv){const i=CLIENTS.indexOf(c); if(i<0) return; const asksBack=CNXP.asks.map((a,j)=>[a,j]).filter(x=>x[0].ws===c.id);/* vB P2 fix9-asks : G2-57 */ const rowsBack=cnxpRowsOut(c)/* vB P2 usage-connected */; const HO=hv?hoCliApply(c,hv):null; CLIENTS.splice(i,1); delete byId[c.id]; cnxeLink(c,false);   /* vB P2 connect-edges; vB P2 handover: before it leaves */
+function cnxDisconnect(c,hv){const i=CLIENTS.indexOf(c); if(i<0) return; const mv21=osOnYours(c);/* vB P2 mm21 #5 */ const asksBack=CNXP.asks.map((a,j)=>[a,j]).filter(x=>x[0].ws===c.id);/* vB P2 fix9-asks : G2-57 */ const rowsBack=cnxpRowsOut(c)/* vB P2 usage-connected */; const HO=hv?hoCliApply(c,hv):null; CLIENTS.splice(i,1); delete byId[c.id]; cnxeLink(c,false);   /* vB P2 connect-edges; vB P2 handover: before it leaves */
  recMenu=false; tab="overview"; ctx="agency"; view=homeView();
- logAct(c.id,`Disconnected. ${AGENCY.name}'s access ended; ${c.name} keeps its data, plan and sending`);
+ logAct(c.id,`Disconnected. ${AGENCY.name}'s access ended; ${c.name} keeps its data${mv21?" and goes back to the free plan":", plan and sending"}`)/* vB P2 mm21 #5 : the log says what the dialog said */;
  receipt("dash",`${cnxEsc(c.name)} is disconnected.${HO&&HO.who?` Your team's records there go to ${cnxEsc(HO.who.name)}.`:""}`,()=>{rowsBack()/* vB P2 usage-connected */; CLIENTS.splice(Math.min(i,CLIENTS.length),0,c); byId[c.id]=c; asksBack.forEach(([a,j])=>{if(CNXP.asks.indexOf(a)<0) CNXP.asks.splice(Math.min(j,CNXP.asks.length),0,a)})/* vB P2 fix9-asks : G2-57, the open asks come back with the workspace */; cnxeLink(c,true)/* vB P2 connect-edges */; if(HO) HO.undo()/* vB P2 handover */; logAct(c.id,"Disconnect undone"); render()},`disconnected ${c.name}`);
  render()}
 
@@ -20518,7 +20504,7 @@ function cnxModalHTML(){
    `<button class="shd-button shd-button--tertiary" data-mclose>Cancel</button><button class="shd-button shd-button--primary" data-cnxsend${e/* vB P2 fix-s04 : ans-*, waits for a changed value after any answer */?" disabled":""}>Send request</button>`,"modal--450 cnx-m")}   /* vB P2 connect-edges: A15, a code turns the button to Connect */
  if(modal.kind==="cnxdisc"){const c=byId[modal.client], nm=cnxEsc(c.name), team=wsPeopleOf(c).team.filter(x=>!x.invited&&!x.disabled).length;
   const kv=hoCliKv(c,modal.ho=modal.ho||{},false), ho=kv?"":hoCliRowHTML(c,modal.ho,HO_AG(AGENCY),false);   /* vB P2 handover: C5; vB P2 fix-s12 : one receiver is a row of the table, and the button only says "Hand over" when there is a pick */
-  return card(`Disconnect ${nm}?`,cnxKv([["Your team",hoCliWho(c,false)],[nm,"Keeps its data, plan and sending. Workspace Owner, Admin and Member go back to Owner, Admin and Member."/* vB P2 roles-twins item 5 *//* vB P2 polish-connect P8 */]].concat((()=>{const L=RKA.map(k=>[k,RES[k]&&!RES[k].unlimited&&RES[k].rows[c.id]]).filter(x=>x[1]&&x[1].cap>0), em=L.find(x=>x[0]==="sends"), o=L.length-(em?1:0); return L.length?[["Your limits",(em?f(em[1].cap)+" emails"+(o?" and "+o+" other limit"+(o===1?"":"s"):""):o+" limit"+(o===1?"":"s"))+" go back to Unallocated"]]:[]})(),kv?[kv]:[],[["To reconnect","Send a new request"/* vB P2 fix12-g2 : G2-97 *//* vB P2 fix4-C : item 7 *//* vB P2 fix2-s12 */]]))/* vB P2 fix3-L4 : E130 *//* vB P2 fix-s07: disconnect 2, 3 */+ho,
+  return card(`Disconnect ${nm}?`,cnxKv([["Your team",hoCliWho(c,false)],[nm,(osOnYours(c)?"Keeps its data. It goes back to the free plan and stops sending until they buy one.":"Keeps its data, plan and sending.")+" Its people keep their roles."/* vB P2 roles-twins item 5 *//* vB P2 polish-connect P8 *//* vB P2 mm21 #5 : a workspace that moved to your plan has no plan of its own (D75), so it says so; one plain roles sentence, no repeated role names */]].concat((()=>{const L=RKA.map(k=>[k,RES[k]&&!RES[k].unlimited&&RES[k].rows[c.id]]).filter(x=>x[1]&&x[1].cap>0), em=L.find(x=>x[0]==="sends"), o=L.length-(em?1:0); return L.length?[["Your limits",(em?f(em[1].cap)+" emails"+(o?" and "+o+" other limit"+(o===1?"":"s"):""):o+" limit"+(o===1?"":"s"))+" go back to Unallocated"]]:[]})(),kv?[kv]:[],[["To reconnect","Send a new request"/* vB P2 fix12-g2 : G2-97 *//* vB P2 fix4-C : item 7 *//* vB P2 fix2-s12 */]]))/* vB P2 fix3-L4 : E130 *//* vB P2 fix-s07: disconnect 2, 3 */+ho,
    `<button class="shd-button shd-button--tertiary" data-mclose>Cancel</button><button class="shd-button shd-button--danger" data-cnxdisc>${ho?"Hand over and disconnect":"Disconnect"}</button>`,"cnx-m"+(ho?" ac ho-cm hx":kv?" modal--640":" modal--450"))}   /* vB P2 fix2-s12 */
  if(modal.kind==="cnxho"){const A=CNX_KNOWN[modal.dom], x=A&&A.with[modal.i], c=x&&byId[x.me]; if(!x) return "";   /* vB P2 fix4-C : item 6, the confirm opens whether or not the agency has a workspace here */   /* vB P2 handover: B10, C7, the client's Owner removes the agency */
   modal.ho=modal.ho||{}; const kv=c?hoCliKv(c,modal.ho,true):null, ho=kv||!c?"":hoCliRowHTML(c,modal.ho,HO_AG(x),true);   /* vB P2 fix-s12 */
@@ -20594,7 +20580,7 @@ const cnxMenuItem=c=>canI("destructive")?`<button class="menu-i" role="menuitem"
 /* ── W9: the Client Admin's Usage & billing ── */
 function cnxClientBill(c){if(osOnYours(c)&&cnxpBillMe(c)) return osFreeCard(c);/* vB P2 one-source case 2 : on your plan, the way to its own plan again */ if(!((c.cnOwn&&!c.cnOwn.moved)||(c.wsOwn&&c.wsOwn.plan))/* vB P2 one-source R1 : its plan card while it is on its own plan; gone once it moved to yours */||!cnxpBillMe(c)/* vB P2 dec11-billing : C4 */) return "";/* vB P2 fix-s11 */   /* Plan Details, Modify Subscription and Manage Billing need the subscription permission (production: ACCOUNT_SUBSCRIPTION_READ), held by the Client Admin */   /* vB P2 usage-connected: the heading says it sits on top of the limits above */   /* vB P2 no-paid-by: only a connected workspace has a plan of its own to show; no Paid by panel above it, no "Pay for this workspace yourself" */
  const O=cnxpO(c);
- return `<h2 class="cnxp-own-h">Your plan</h2><div class="bsx-eoc cnx-cbp"><div class="bsx-ec">${bsxPlanDetails(O.plan||"Outreach Pro (Monthly)",[["Start Date",bsxD(cnxFy(O.start||O.since))/* vB P2 fix-s10 *//* vB P2 r5-client : C13 */]].concat(O.lapsed?[["Ended On",bsxD(cnxFy(O.lapsed.on))],["Next Billing Amount","–"]]/* vB P2 paidby-edges: C2 */:osMoving(c)?[["Ends On",bsxD(O.next||PLAN.next)],["Next Billing Amount","–"]]/* vB P2 one-source D3 : it won't renew, as an ended plan reads */:[["Next Billing Date",bsxD(O.next||PLAN.next)],["Next Billing Amount",O.price?cnxMoney(O.price):"$99.00"]]),{sec:!!O.lapsed,renew:O.lapsed?c.id:null}/* vB P2 fix2-s10 */)}</div></div>`}
+ return `<h2 class="cnxp-own-h">${MM21_LENS?"Their own plan"/* vB P2 mm21 #4 : read by your own people, it is the client's plan, not yours */:"Your plan"}</h2><div class="bsx-eoc cnx-cbp"><div class="bsx-ec">${bsxPlanDetails(O.plan||"Outreach Pro (Monthly)",[["Start Date",bsxD(cnxFy(O.start||O.since))/* vB P2 fix-s10 *//* vB P2 r5-client : C13 */]].concat(O.lapsed?[["Ended On",bsxD(cnxFy(O.lapsed.on))],["Next Billing Amount","–"]]/* vB P2 paidby-edges: C2 */:osMoving(c)?[["Ends On",bsxD(O.next||PLAN.next)],["Next Billing Amount","–"]]/* vB P2 one-source D3 : it won't renew, as an ended plan reads */:[["Next Billing Date",bsxD(O.next||PLAN.next)],["Next Billing Amount",O.price?cnxMoney(O.price):"$99.00"]]),{sec:!!O.lapsed,renew:O.lapsed?c.id:null}/* vB P2 fix2-s10 */)}</div></div>`}
 
 /* ── vB P2 no-paid-by: W12, the "Paid by client" group under Usage & limits and Billing's "Paid by client" line, are gone ── */
 
@@ -21987,9 +21973,9 @@ function pnItemHTML(p,r,can,nOn){const w=pxW(r.id), d=PA_ED.d, cl=d.side==="clie
   return `<div class="pn-item"${k}><div class="pn-row${rt?"":" is-t"} is-gone"><span class="pn-wn">${av(w,24)}<span class="pn-wt"><b>${nm}</b></span></span>${rt?`<span class="pn-rt">${rt}</span>`:""}<button type="button" class="linkbtn pn-undo" data-pnundo="${r.id}" aria-label="Undo removing from ${nm}">Undo</button></div></div>`}
  const role=d.cr[r.id]||d.role;   /* Phase 1: no "what they own" line; nothing in Phase 1 acts on it */
  const name=`<span class="pn-wn">${av(w,24)}<span class="pn-wt"><b>${nm}</b></span>${w.disabled?'<span class="pop-tag">Disabled</span>':""}</span>`;
- const sel=!cl?"":can&&PN.ed?ddHTML("pnr_"+r.id,role,[{items:PX_CLIENT_R.map(x=>({value:x,label:x,desc:roleLine(x)}))}],{ro:!PN.ed}):`<span class="pn-rt pn-rt--ro">${role}</span>`;   /* vE E154 */
+ const sel=!cl?"":can&&PN.ed?ddHTML("pnr_"+r.id,role,[{items:(w.cnOwn?INV_CLIENT_4:PX_CLIENT_R)/* vB P2 mm21 #2 : a connected account's own four roles, so Workspace Member can be kept or picked */.map(x=>({value:x,label:x,desc:roleLine(x)}))}],{ro:!PN.ed}):`<span class="pn-rt pn-rt--ro">${role}</span>`;   /* vE E154 */
  const only=cl&&p.kind==="client"&&r.was&&(w.users||[]).length===1;
- const x=!can||!PN.ed||(r.on&&nOn<=1)||(cl&&p.kind==="client"&&w.cnOwn&&r.was)/* vB P2 fix4-C : item 2 */?"<span></span>":only?`<button type="button" class="pn-ib" disabled title="Only user here. Disable the workspace instead." aria-label="Only user here. Disable the workspace instead.">${PN_X}</button>` /* vB P2 rebase-e196 */
+ const x=!can||!PN.ed||(r.on&&nOn<=1)||(cl&&p.kind==="client"&&w.cnOwn&&r.was&&cnxpIsOwner(w,p.email))/* vB P2 fix4-C : item 2 *//* vB P2 mm21 #2 : only the connected account's Owner can't be taken off its workspace (C6); everyone else as in any workspace */?"<span></span>":only?`<button type="button" class="pn-ib" disabled title="Only user here. Disable the workspace instead." aria-label="Only user here. Disable the workspace instead.">${PN_X}</button>` /* vB P2 rebase-e196 */
   :PN.ed?`<button type="button" class="pn-ib" data-pnx="${r.id}" aria-label="Remove from ${nm}">${PN_X}</button>`:`<button type="button" class="pn-ib pn-ib--ro" data-pnro="x:${r.id}" aria-disabled="true" aria-label="Remove from ${nm}">${PN_X}</button>`;   /* vE E155: greyed, click turns on Edit */   /* vE E154: off until Edit */
  return `<div class="pn-item"${k}><div class="pn-row${cl?"":" is-t"}${PN.from===r.id?" is-hl":""}">${name}${sel}${x}</div></div>`}
 function pnAddHTML(p,rows){const cl=PA_ED.d.side==="client", have=rows.map(r=>r.id);
@@ -22003,16 +21989,16 @@ function pnSignIn(p){if(p.me) return null; if(p.invited&&!p.disabled) return {k:
 function pnMenuItems(p){const I=pnMenuItems0(p), b=pnSignIn(p); return b?I.filter(x=>x[0]!==b.k):I}   /* vE E189 */
 function pnMenuItems0(p){const d=PA_ED.d, gate=!p.me&&canI("members"), I=[];
  const pem=String(p.email||"").toLowerCase(), cnc=p.kind==="client"&&CLIENTS.some(c=>c.cnOwn&&(c.users||[]).some(u=>String(u[0]).toLowerCase()===pem)), cOwn=p.kind==="client"&&CLIENTS.some(c=>c.cnOwn&&String(c.cnOwn.owner).toLowerCase()===pem);   /* vB P2 fix2-s07: members 5 */
- if(!p.disabled&&!p.invited&&!cOwn) I.push(["reset","Send password reset",""]);   /* vE E196: "Send reset link" read as unclear (Hitesh, 18 Dec); option B */   /* 167: a rare action, so it waits in ⋯ */
- if(personCanEdit(p)&&!p.me&&!cnc){ /* vB P2 rebase-e196 */
+ if(!p.disabled&&!p.invited) I.push(["reset","Send password reset",""])/* vB P2 mm21 #2 : the connected Owner too, as any Workspace Owner */;   /* vE E196: "Send reset link" read as unclear (Hitesh, 18 Dec); option B */   /* 167: a rare action, so it waits in ⋯ */
+ if(personCanEdit(p)&&!p.me&&!cnc){ /* vB P2 rebase-e196 */ /* vB P2 mm21 #2 : kept out for a connected account's people: they belong to that account (D66), so they can't cross to your team */
   if(d.side==="client") I.push(["side","Move to your team",""]);
   else if(!(ME().role!=="Owner"&&p.kind==="team"&&p.role==="Admin")) I.push(["side","Make a workspace user",""])}   /* change 224: an Account Admin never moves another Account Admin to a client */
  if(p.kind==="team"&&!p.invited&&gate) I.push(["dis",p.disabled?"Enable":"Disable",p.owner?PX_LOCK_WHY():personCanRemove(p)?"":"Only an Account Owner can disable an Account Admin."]);
  if(p.me&&p.owner&&ME().role==="Owner") I.push(["transfer","Transfer ownership",transferCands().length&&!TRANSFER?"":"Needs an Account Admin or another Account Owner to hand to"]);
  if(gate){const why=p.owner?PX_LOCK_WHY():personCanRemove(p)?"":"Only an Account Owner can remove an Account Admin.";
-  if(p.kind==="client"&&!p.invited&&!cnc) I.push(["dis",p.disabled?"Enable":"Disable",personCanRemove(p)?"":why||""]);   /* vE E159d: same place as a teammate's, before Remove */
+  if(p.kind==="client"&&!p.invited&&!cnc) I.push(["dis",/* vB P2 mm21 #2 : kept out: Disable is absent for every member of a connected workspace (spec 2.1) */p.disabled?"Enable":"Disable",personCanRemove(p)?"":why||""]);   /* vE E159d: same place as a teammate's, before Remove */
   if(p.kind==="team") I.push(["rm","Remove from account",why]);
-  else {const ws=pnClientWs(p); if(ws.length&&!cOwn&&!cnc/* vB P2 fix4-C : item 2 */) I.push(["rm",ws.length===1?"Remove from "+pxW(ws[0]).name:"Remove from all workspaces",why])}}
+  else {const ws=pnClientWs(p); if(ws.length&&!cOwn/* vB P2 fix4-C : item 2 *//* vB P2 mm21 #2 : a connected account's people can be removed; its Owner can't (C6) */) I.push(["rm",ws.length===1?"Remove from "+pxW(ws[0]).name:"Remove from all workspaces",why])}}
  return I}
 /* 29 Oct 2026, Hitesh on the header: "can you improve and work on this part" (167-person-header/board.html, pick H1, tag and
    field). Status is a tag beside the name only when it isn't Active (amber only for "Invite expired", which needs you);
@@ -29034,24 +29020,6 @@ body:has(.ea-pgr) #demoPill{bottom:56px}   /* the prototype's Demo pill clears p
 .ea-c-ws{width:168px;min-width:168px}
 .ea-wsn{display:block;max-width:none;overflow:visible;font:500 14px/18px Inter,sans-serif;color:#1F2937;white-space:nowrap}
 .ea-c-ws .ea-tip{display:inline-flex}
-/* vB P2 dec11-billing : E1, the shared marker: the Default chip's shape in grey (not a state that needs anyone), and the line under the workspace's name */
-.ea-def.ea-shr{background:#F3F4F6;color:#1F2937;white-space:nowrap}
-/* vB P2 shared-ea : "4 workspaces" is production's table link (.ea-lnk, as Active Sequences); the list is production's OverlayPopover from the
-   prospect tags "+2" (webui _popover.scss:7, _prospect.scss:2581), Placement.Bottom. Two departures: no 10rem height cap, and a ruled total row */
-.ea-wsx{margin:0;padding:0;border:0;background:none;white-space:nowrap}
-.ea-wsx:hover{color:#1E40AF}
-.ea-wsx:focus-visible{outline:2px solid #1D4ED8;outline-offset:2px;border-radius:4px}
-.ea-wsp{position:fixed;z-index:1200;min-width:6.875rem;background:#fff;background-clip:padding-box;border-radius:8px;padding:4px;font-family:Inter,sans-serif;box-shadow:0 3px 6px -4px rgba(0,0,0,.12),0 6px 16px 0 rgba(0,0,0,.08),0 9px 28px 8px rgba(0,0,0,.05)}
-.ea-wsp>.arrow{position:absolute;top:-8px;margin-left:-8px;width:16px;height:8px}
-.ea-wsp>.arrow::before{content:"";position:absolute;bottom:0;border-style:solid;border-width:0 8px 8px;border-color:transparent transparent #fff}
-.ea-wsp.is-up>.arrow{top:auto;bottom:-8px;transform:rotate(180deg)}
-.ea-wsp .overlay-popover-content-wrap{display:flex;flex-direction:column;gap:8px;padding:8px 0}
-.ea-wsp .text-wrap{display:flex;justify-content:space-between;gap:32px;padding:8px 16px;white-space:nowrap}
-.ea-wsp .text-wrap span{color:#1F2937;font:400 14px/20px Inter,sans-serif;font-variant-numeric:tabular-nums}
-.ea-wsp .text-wrap:hover{background-color:#EFF6FF}
-.ea-wsp .ea-wsp-t{border-top:1px solid #E5E7EB}
-.ea-wsp .ea-wsp-t span{font-weight:500}
-.ea-wsp .ea-wsp-t span i{font-style:normal;font-weight:400;color:#6B7280}
 /* production's Email Sent bar: blue-24 on blue-13, and past 80% of the daily limit red-15 on red-19 (email-sent-field.tsx) */
 .ea-bar.is-hi{background:#FEE2E2}
 .ea-bar.is-hi i{background:#F87171}
