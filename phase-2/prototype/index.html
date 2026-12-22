@@ -20266,7 +20266,18 @@ function cnxeFacts(A){const L=[], ag=cnxEsc(AGENCY.name), n=A.here&&A.here.lengt
 function osApproveRow(r){const F=CNXP_ACCT[cnxeDom(r.email)]||{}, ag=cnxEsc(AGENCY.name), end=String(CNXP_OWN_NEXT).replace(/,.*$/,"").replace(/^0/,"");
  return ["Your plan",F.ended?`${ag}'s plan covers this workspace from today`:`Won't renew. From ${end}, ${ag}'s plan covers this workspace`]}
 const CNXE_FACTS=nm=>{const n=cnxEsc(nm||AGENCY.name); return [[n+" can",CNX_CAN],[n+" can't"/* vB P2 polish-calls C2 (polish-users P11 reversed) */,"Change your security settings"/* vB P2 mm21 #2 : team, plan and invoices are no longer withheld */]]};   /* vB P2 roles-twins items 3 and 4: the company by name, never "Agency" */
-const CNXE_TEAMS=nm=>[["Your team","Same rights, as Workspace Owner, Workspace Admin and Workspace Member"],[cnxEsc(nm||AGENCY.name)+"'s team","Opens your workspace with their own roles"]];   /* vB P2 roles-twins item 3 */
+const CNXE_TEAMS=nm=>[[cnxEsc(nm||AGENCY.name)+"'s team","Opens your workspace with their own roles"]];   /* vB P2 roles-approve: the "Your team" row became the roles table (cnxeRoles) */
+/* vB P2 roles-approve (22 Dec 2026, Hitesh: "When they accept invite will have to show them how roles might change from account roles
+   to workspace roles"; picked option C): the approval page shows, under can / can't, one row per role the account has, in the order
+   Owner, Admin, Member, Collaborator, Viewer: today's role, the workspace role it becomes, and who ("You" on the Owner's row, else
+   "[N] person/people"). A foot line says only the names change. */
+const CNXR_ORDER=["Owner","Admin","Member","Collaborator","Viewer"];
+function cnxeRoles(A){const n={}; (A.users||[]).forEach(u=>{const k=String(u[1]||"").replace(/^Workspace /,""); if(CNXR_ORDER.indexOf(k)>-1) n[k]=(n[k]||0)+1});
+ const rows=CNXR_ORDER.filter(k=>k==="Owner"||n[k]).map(k=>{const who=k==="Owner"?"You"+(n[k]?" and "+n[k]+" more":""):n[k]+(n[k]===1?" person":" people");
+  return `<tr><td>${k}</td><td>Workspace ${k}</td><td class="cnxr-w">${who}</td></tr>`}).join("");
+ return `<table class="cnxr"><caption class="sr-only">Your team's roles after you approve</caption><colgroup><col style="width:33%"><col style="width:47%"><col style="width:20%"></colgroup>`
+  +`<thead><tr><th scope="col">Today</th><th scope="col">After you approve</th><th scope="col"><span class="sr-only">Who</span></th></tr></thead><tbody>${rows}</tbody>`
+  +`<tfoot><tr><td colspan="3">Nobody's rights change, only the role names</td></tr></tfoot></table>`}   /* vB P2 roles-twins item 3 */
 const rtPlain=r=>String(r||"").replace(/^Workspace /,"");   /* vB P2 roles-twins item 6: Workspace Admin reads Admin once it leaves */
 const rtKept=c=>["Workspace Admin","Workspace Collaborator","Workspace Viewer"].filter(r=>(c.users||[]).some(u=>u[1]===r)).map(rtPlain);   /* vB P2 roles-twins item 6: the distinct roles that go with it */   /* vB P2 fix4-C : item 4 */   /* vB P2 fix-s06 : the "To end it" row repeated the Remove access button (code-after 4) */   /* vB P2 agency-access: no "You pay" row, billing is not decided by connect */
 function cnxeGate(){const ag=cnxEsc(AGENCY.name);
@@ -20713,13 +20724,13 @@ function cnxPageHTML0(){if(view.own) return cnxpOwnPageHTML();/* vB P2 dec11-bil
  if(d){const wlOn=CNX.wl==="brand"&&!(A.with||[]).some(x=>!x.me), host=cnxEsc(ivxHost(true)), no=d==="no";/* vB P2 r5-client */
    CNXE_TT=no?"Request declined":"Access approved";
    return cnxcWrap(no?cnxcPair("solo"):cnxcPair("ok",A.name),`<h1 class="cnx-h">${no?`You declined ${cnxcNb(ag+"'s")} request`:`${cnxcNb(ag)} can now work in ${cnxcNb(an)}`}</h1>`+
-    (!no&&wlOn?`<p class="cnx-done">From now on you sign in at ${host}.</p>`:"")+`<p class="cnx-done">${no?"Nothing changed in your account.":"Remove them any time in Settings › Account access."}</p>`+OPENB,CNX_BACK)}/* vB P2 fix3-L2 : E046; vB P2 fix-s05 : client-approved 1, 2, client-declined 1 */
+    (!no&&wlOn?`<p class="cnx-done">From now on you sign in at ${host}.</p>`:"")+(no?"":`<p class="cnx-done">You're now the Workspace Owner of ${cnxcNb(an)}.</p>`)/* vB P2 roles-approve */+`<p class="cnx-done">${no?"Nothing changed in your account.":"Remove them any time in Settings › Account access."}</p>`+OPENB,CNX_BACK)}/* vB P2 fix3-L2 : E046; vB P2 fix-s05 : client-approved 1, 2, client-declined 1 */
  const S=cnxeSent(A,r), L2=S.some(x=>x[0]==="Sent to")?[S.slice(0,1),S.slice(1)]:[S];   /* Sent by, Sent to and Expires sit under the heading; Sent to only when it is true */
  const meta=L2.map(L=>`<p class="cnx-done cnxc-meta">${L.map(([k,v])=>`<span class="seg">${k} ${v}</span>`).join(' <span class="sep" aria-hidden="true">·</span> ')}</p>`).join("");
  const acc=CNXE_FACTS().map(([k,v],i)=>`<div${i?' class="no"':""}>${i?CNXC_CROSS:CNXC_CHECK}<dt>${k}</dt><dd>${v}</dd></div>`).join("");
  const rows=CNXE_TEAMS().concat(cnxeFacts(A)).concat(r.pool?[osApproveRow(r)]:[]/* vB P2 one-source R3 : the client sees, before approving, that its plan won't renew */).concat([["Remove access","Any time in Settings › Account access"]]);   /* vB P2 roles-twins item 3; Remove access is the last row; "[company]'s team" keeps its label */
  return cnxcWrap(cnxcPair("ask",A.name),`<h1 class="cnx-h">${cnxcNb(ag)} wants to work in ${cnxcNb(an)}</h1>${meta}
-   <dl class="cnxc-acc">${acc}</dl>
+   <dl class="cnxc-acc">${acc}</dl>${cnxeRoles(A)/* vB P2 roles-approve */}
    <dl class="cnxc-rows">${rows.map(([k,v])=>`<dt>${k}</dt><dd>${v}</dd>`).join("")}</dl>
    <div class="cnx-btns"><button class="shd-button shd-button--tertiary" data-cnxdecline>Decline</button><button class="shd-button shd-button--primary" data-cnxapprove>Approve access</button></div>`,CNX_BACK)}
 
@@ -30185,6 +30196,14 @@ body:has(#demoPill:not([hidden])) .wqb:not(:has(.t-quiet--page)) .wq-body{paddin
 .cnxc-rows{margin:24px 0 0;padding-top:24px;border-top:1px solid #E5E7EB;display:grid;grid-template-columns:fit-content(200px) 1fr;column-gap:16px;row-gap:12px;font-size:14px;line-height:20px}
 .cnxc-rows dt{margin:0;min-width:132px;color:#6B7280}
 .cnxc-rows dd{margin:0;color:#1F2937;overflow-wrap:anywhere}
+/* vB P2 roles-approve: the roles table (Today, After you approve, who) */
+.cnxr{width:100%;margin:24px 0 0;border:1px solid #E5E7EB;border-radius:8px;border-collapse:separate;border-spacing:0;table-layout:fixed;font-size:14px;line-height:20px;text-align:left}
+.cnxr th{padding:8px 16px;background:#F9FAFB;color:#6B7280;font-size:12px;line-height:16px;font-weight:500;border-radius:8px 8px 0 0}
+.cnxr th+th{border-radius:0}.cnxr th:first-child{border-radius:8px 0 0 0}.cnxr th:last-child{border-radius:0 8px 0 0}
+.cnxr td{padding:10px 16px;border-top:1px solid #F3F4F6;color:#1F2937;overflow-wrap:normal}
+.cnxr td.cnxr-w{text-align:right;color:#6B7280;white-space:nowrap}
+@media (max-width:480px){.cnxr{table-layout:auto}.cnxr col{width:auto!important}.cnxr th,.cnxr td,.cnxr tfoot td{padding-left:12px;padding-right:12px}}
+.cnxr tfoot td{padding:8px 16px;color:#6B7280;font-size:12px;line-height:16px}.cnxr .sr-only{position:absolute;width:1px;height:1px;margin:-1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
 .cnxc .cnx-btns{margin:32px 0 0;gap:12px;justify-content:stretch}
 .cnxc .cnx-btns .shd-button{flex:1;height:36px;padding:7px 16px}
 .cnxc .cnx-btns .shd-button--primary{border:1px solid #1D4ED8}
