@@ -5848,13 +5848,8 @@ const roleSet=role=>CLIENT_ROLE_DEFS[role]||CLIENT_ROLE_DEFS["Workspace Viewer"]
 /* 2 Oct 2026, Hitesh (canvas row 12, B): the description lives in the control.
    One line per workspace role, the same line in the radio list (a form field) and
    in the dropdown (a role in a row), written from CLIENT_ROLE_DEFS and §8.5. */
-const WS_ROLE_LINE={
- /* vE E029: where the line between the three workspace roles falls */
- "Workspace Admin":"Runs campaigns: sequences, prospects, email accounts and replies",   /* vE E077 (PRD 3.8 item 6) */
- "Workspace Collaborator":"Connects their own email accounts and answers replies",
- "Workspace Viewer":"Sees everything in the workspace, changes nothing",
-};
-const roleLine=r=>WS_ROLE_LINE[r]||"";
+/* vE E201: the person panel's role menu says what Invite and the role guide say */
+const roleLine=r=>ROLE_SUM[r]||"";
 /* vE E104: one line per role, shared by the role guide (E094) and the Invite users role menus */
 const ROLE_SUM_ORDER=["Owner","Admin","Member","Workspace Admin","Workspace Collaborator","Workspace Viewer"];
 const ROLE_SUM={Owner:"Everything, billing included",Admin:"Runs assigned workspaces",Member:"Works on their own records",
@@ -7124,7 +7119,7 @@ function peopleMenuHTML(r){
  const isMe=r.kind==="team"&&r.key==="t:"+me_, owner=r.role==="Owner";
  const lastSignIn=r.kind==="wsuser"&&r.c.users.length===1;
  const items=[
-  r.kind==="wsuser"?null:["chrole","Change role",owner?"The Account Owner role is transferred, not changed":""],   /* change 292: a workspace user's role is the dropdown */
+  r.kind==="wsuser"?null:["chrole","Change role",owner?PX_LOCK_WHY():""],   /* change 292: a workspace user's role is the dropdown */
   r.kind==="team"&&r.role==="Member"?["assignws","Assign workspaces",""]:r.kind==="wsuser"?["assignws","Move to another workspace",""]:null,
   r.status==="Invited"?["resend","Resend invite",""]:null,
   owner||isMe?null:[r.status==="Disabled"?"enable":"disable",r.status==="Disabled"?"Enable":"Disable",""],
@@ -7367,7 +7362,8 @@ function ppRolesHTML(){
   ["Change prospects and tasks; export prospects; remove Do Not Contact entries",[1,1,"Own",1,0,0]],
   ["Warm-up, sending limits, use in sequences; disconnect or delete email accounts",[1,1,"Own",1,0,0]],
   ["Buy email accounts",[1,1,"Own",0,0,0]]];
- const AC=[["Users, workspaces, limits, admin settings and Whitelabel",[1,1,0,0,0,0]],
+ const AC=[["Users, limits, admin settings and Whitelabel; disable a workspace",[1,1,0,0,0,0]],
+  ["Add, delete or restore a workspace",[1,0,0,0,0,0]],   /* vE E199 (PRD 4) */
   ["Billing",[1,0,0,0,0,0]]];
  return `<div class="mscrim" id="mscrim"><div class="modal rl" role="dialog" aria-modal="true" aria-labelledby="rlTitle">
   <div class="modal-h"><div><span class="semibold-3" id="rlTitle">What each role can do</span></div>
@@ -7697,7 +7693,7 @@ function vPerson(){
  const p=personOf(view.id); if(!p){view={name:"people"};return vPeople()}
  const sub=p.kind==="client"?`${roleName(p.role)} at ${p.c.name}`:`${roleName(p.role)} on your team`;
  const iOwn=ME().role==="Owner", live=!p.invited&&!p.disabled;
- const ownerBtn=!iOwn||p.kind!=="team"?"":p.owner&&p.me?`<button class="shd-button shd-button--secondary" data-transfer ${transferCands().length&&!TRANSFER?"":"disabled"} title="${transferCands().length?"":"Needs an Account Admin or another Account Owner to hand to"}">Transfer ownership</button>`
+ const ownerBtn=!iOwn||p.kind!=="team"?"":p.owner&&p.me?""
    :p.role==="Admin"&&live?`<button class="shd-button shd-button--secondary" data-mkowner="${p.key}">Make Account Owner</button>`:"";
  /* change 291 (audit P0-5): no rule sentence beside the button that does it */
  /* vE E029: another Account Owner's page keeps Disable and Remove, disabled, with the reason said once */
@@ -8143,7 +8139,7 @@ function invPropose(addr){
 }
 /* vE E029: an Account Admin, like an Account Member, needs at least one workspace; an Account Owner reaches them all */
 const invSettled=r=>!r.blocked&&((r.kind==="admin"&&(r.asOwner||r.wsList.length>0))||(r.kind==="client"&&!!r.ws&&!(r.existing&&r.existing.indexOf(r.ws)>-1))||(r.kind==="team"&&r.wsList.length>0));
-const INV_WHY={"Workspace Admin":WS_ROLE_LINE["Workspace Admin"],"Workspace Collaborator":WS_ROLE_LINE["Workspace Collaborator"],"Workspace Viewer":WS_ROLE_LINE["Workspace Viewer"]};
+const INV_WHY={"Workspace Admin":ROLE_SUM["Workspace Admin"],"Workspace Collaborator":ROLE_SUM["Workspace Collaborator"],"Workspace Viewer":ROLE_SUM["Workspace Viewer"]};
 const INV_PURPOSE=[["team","Work on my clients&rsquo; outreach","An Account Member. Their own records, in the workspaces you pick."],["client","Use their own client workspace","A workspace user. One workspace, nothing of your agency."],["admin","Run the agency with me","An Account Admin. Users and settings, in the workspaces you pick; no Billing."]];
 const INV_TINTS=["#b91c1c","#1d4ed8","#0f766e","#6d28d9","#c2410c","#0e7490"];
 const invFirst=e=>{const n=e.split("@")[0].split(/[._-]/)[0];return n?n.charAt(0).toUpperCase()+n.slice(1):"They"};
@@ -16379,7 +16375,7 @@ function pnMenuItems0(p){const d=PA_ED.d, gate=!p.me&&canI("members"), I=[];
   if(d.side==="client") I.push(["side","Move to your team",""]);
   else if(!(ME().role!=="Owner"&&p.kind==="team"&&p.role==="Admin")) I.push(["side","Make a workspace user",""])}   /* change 224: an Account Admin never moves another Account Admin to a client */
  if(p.kind==="team"&&!p.invited&&gate) I.push(["dis",p.disabled?"Enable":"Disable",p.owner?PX_LOCK_WHY():personCanRemove(p)?"":"Only an Account Owner can disable an Account Admin."]);
- if(p.me&&p.owner&&ME().role==="Owner") I.push(["transfer","Transfer ownership",transferCands().length&&!TRANSFER?"":"Needs an Account Admin or another Account Owner to hand to"]);
+ /* vE E200: Transfer ownership is phase 2 (PRD 11); support changes an Account Owner's role */
  if(gate){const why=p.owner?PX_LOCK_WHY():personCanRemove(p)?"":"Only an Account Owner can remove an Account Admin.";
   if(p.kind==="client"&&!p.invited) I.push(["dis",p.disabled?"Enable":"Disable",personCanRemove(p)?"":why||""]);   /* vE E159d: same place as a teammate's, before Remove */
   if(p.kind==="team") I.push(["rm","Remove from account",why]);
@@ -16389,17 +16385,19 @@ function pnMenuItems0(p){const d=PA_ED.d, gate=!p.me&&canI("members"), I=[];
    field). Status is a tag beside the name only when it isn't Active (amber only for "Invite expired", which needs you);
    type and when are one plain line; a teammate's account role is a real field; Send reset link moves into ⋯, which sits
    beside Close; Resend invite stays in view while they are invited. */
+/* vE E198: an address wraps before its @, so no word is cut */
+const pnBrk=s=>invEsc(s).replace("@","<wbr>@").replace(/\.(?=[^.@]*$)/,"<wbr>.");
 function pnHdHTML(p){const exp=p.invited&&invExpired(p.invited);   /* vE E129: the header is who they are; Role sits in the body */
  const tag=p.disabled?`<span class="pn-tag">Disabled</span>`:p.invited?`<span class="pn-tag${exp?" is-need":""}">${exp?"Invite expired":"Invited"}</span>`:"";
  const sb=pnSignIn(p), resend=!sb?"":sb.k==="resend"?`<button type="button" class="shd-button shd-button--secondary pn-resend" data-pnresend><span>Resend invite</span></button>`:`<button type="button" class="shd-button shd-button--secondary pn-resend" data-pnmi="${sb.k}"><span>${sb.l}</span></button>`;   /* vE E189: Send reset link, Resend invite or Enable, text only */   /* vE E183c: a header button beside the ⋯ */
  const I=pnMenuItems(p);
  const menu=PN.menu&&I.length?`<div class="menu pn-menu" role="menu">${I.map(([k,l,why])=>`<button type="button" role="menuitem" class="menu-i${k==="rm"?" is-rm":""}${why?" u-tip":""}"${why?` aria-disabled="true" title="" data-uwtip="${why}"`:` data-pnmi="${k}"`}><span class="menu-l">${l}</span></button>`).join("")}</div>`:"";
  const more=I.length?`<span class="pn-morew"><button type="button" class="pn-ib pn-more" data-pnmore aria-haspopup="menu" aria-expanded="${!!PN.menu}" aria-label="More actions for ${invEsc(p.name)}">${PN_DOTS}</button>${menu}</span>`:"";
- return `<div class="pn-hd"><div class="pn-top${p.kind==="team"||p.named?"":" pn-top--one"}"><div class="pn-id">${ppAv(p.initials,PP_AV,40,!!p.invited)}<div class="pn-who"><div class="pn-nl"><h2 class="pn-nm" id="pnTitle">${invEsc(p.name)}${p.me?' <span class="pn-you">(you)</span>':""}</h2>${tag}</div>${p.kind==="team"||p.named?`<div class="pn-em">${invEsc(p.email)}</div>`:""}
+ return `<div class="pn-hd"><div class="pn-top${p.kind==="team"||p.named?"":" pn-top--one"}"><div class="pn-id">${ppAv(p.initials,PP_AV,40,!!p.invited)}<div class="pn-who"><div class="pn-nl"><h2 class="pn-nm${p.kind==="team"||p.named?"":" is-em"+(p.name.length>24?" is-long":"")}" id="pnTitle" title="${invEsc(p.name)}">${pnBrk(p.name)}${p.me?' <span class="pn-you">(you)</span>':""}</h2>${tag}</div>${p.kind==="team"||p.named?`<div class="pn-em" title="${invEsc(p.email)}">${pnBrk(p.email)}</div>`:""}
 </div></div>
   <div class="pn-tr">${resend}${more}</div></div></div>`}   /* vE E183: Close moved to the outside of the panel; vE E183b: no header Edit, the section pencils open editing */
 /* vE E129: Role, read-only until Edit role. Edit role is off, with the reason on hover and focus, wherever the role cannot change today */
-const PN_SELF_WHY="Transfer ownership to change your role.";
+const PN_SELF_WHY="You can’t change your own role.";   /* vE E200 */
 const pnEdWhy=p=>personCanEdit(p)?"":p.me?PN_SELF_WHY:PX_LOCK_WHY();
 const pnEdBtn=why=>`<button type="button" class="linkbtn pn-lb pn-edr${why?" u-tip":""}"${why?` aria-disabled="true" title="" data-uwtip="${why}"`:" data-pnedit"}>Edit role</button>`;
 function pnRoleHTML(p){const d=PA_ED.d; if(d.side!=="team") return ""; const why=pnEdWhy(p);   /* vE E154: a field, off until Edit */
@@ -19559,7 +19557,7 @@ else if(/(^|[#&])present\b/.test(location.hash)){sOpen=true;sessShow(true);sessG
 else{el("sess").hidden=true;el("sessReopen").hidden=true;document.body.style.paddingBottom="0"}
 </script>
 <script>
-(function(){var B="2fc7dee";window.__B=B;document.title=(typeof brandTitle==="function"?brandTitle():"Saleshandy, version C")+", build "+B;
+(function(){var B="0957ce3";window.__B=B;document.title=(typeof brandTitle==="function"?brandTitle():"Saleshandy, version C")+", build "+B;
  console.log("%cversion C build "+B,"background:#1D4ED8;color:#fff;padding:2px 6px;border-radius:3px");
  window.BUILD=B;})();
 </script>
@@ -21161,6 +21159,7 @@ body .pp-row .pp-st+.linkbtn{font-size:14px;line-height:20px}
 .pn-id>.pp-av{flex:none;font-weight:600}   /* E062: avatar text is the size x .4 */
 .pn-who{min-width:0}
 .pn-nm{margin:0;font-size:18px;line-height:26px;font-weight:700;color:#1F2937;overflow-wrap:anywhere}
+.pn-nm.is-em{font-size:16px;line-height:24px}.pn-nm.is-em.is-long{font-size:14px;line-height:20px}   /* vE E198: an address used as the name */
 .pn-you{font-size:14px;font-weight:400;color:#6B7280}
 .pn-em{color:#4B5563;overflow-wrap:anywhere}
 .pn-nl{display:flex;align-items:center;gap:8px;flex-wrap:wrap;min-width:0}
